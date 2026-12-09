@@ -3,6 +3,7 @@ import { prisma } from "./prisma";
 import { constantTimeEqual, hashSecret, randomToken } from "./crypto";
 import { getEnv } from "./env";
 import { getClientIp, getUserAgent } from "./request";
+import { evaluateOrigin } from "./origin";
 import { UnauthenticatedError, ForbiddenError } from "./errors";
 import { logger } from "./logger";
 import type { Role } from "@mt5/shared-types";
@@ -186,18 +187,12 @@ export async function verifyCsrf(request: Request, csrfHash: string): Promise<vo
     throw new ForbiddenError("CSRF validation failed");
   }
 
-  const origin = request.headers.get("origin");
-  if (origin) {
-    const allowedOrigin = new URL(getEnv().APP_URL).origin;
-    let requestOrigin: string;
-    try {
-      requestOrigin = new URL(origin).origin;
-    } catch {
-      throw new ForbiddenError("Invalid origin");
-    }
-    if (requestOrigin !== allowedOrigin) {
-      throw new ForbiddenError("Cross-origin request rejected");
-    }
+  const verdict = evaluateOrigin(request);
+  if (verdict === "invalid") {
+    throw new ForbiddenError("Invalid origin");
+  }
+  if (verdict === "cross-origin") {
+    throw new ForbiddenError("Cross-origin request rejected");
   }
 }
 

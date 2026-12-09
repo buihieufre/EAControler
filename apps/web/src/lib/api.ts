@@ -2,6 +2,7 @@ import { ZodError, z } from "zod";
 import { ApiError } from "./errors";
 import { logger } from "./logger";
 import { requireAuthContext, verifyCsrf, type AuthContext } from "./auth";
+import { evaluateOrigin } from "./origin";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -18,17 +19,12 @@ export async function requireApiContext(request: Request): Promise<AuthContext> 
 }
 
 export function assertSameOrigin(request: Request): void {
-  const origin = request.headers.get("origin");
-  if (!origin) return;
-  const allowed = new URL(process.env.APP_URL ?? "http://localhost:3000").origin;
-  try {
-    if (new URL(origin).origin !== allowed) {
-      throw new ApiError(403, "FORBIDDEN", "Cross-origin request rejected");
-    }
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
+  const verdict = evaluateOrigin(request);
+  if (verdict === "allow") return;
+  if (verdict === "invalid") {
     throw new ApiError(403, "FORBIDDEN", "Invalid origin");
   }
+  throw new ApiError(403, "FORBIDDEN", "Cross-origin request rejected");
 }
 
 export interface ApiErrorBody {

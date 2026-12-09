@@ -5,6 +5,7 @@ build/
 coverage/
 *.tsbuildinfo
 .env
+.env.production
 .env.local
 .env.*.local
 !.env.example
