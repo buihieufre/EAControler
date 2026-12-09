@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import {
+  createBotSchema,
+  createCommandSchema,
+  createUserSchema,
+  teamSettingsSchema,
+  updatePermissionsSchema,
+  tradeQuerySchema,
+} from "./index.js";
+
+describe("createBotSchema", () => {
+  const valid = {
+    name: "EURUSD breakout",
+    strategy: "London open",
+    symbol: "EURUSD",
+    magicNumber: 10001,
+    terminalId: "terminal_1",
+    accountLogin: "51234567",
+    accountServer: "Broker-Live01",
+  };
+
+  it("accepts a valid bot definition", () => {
+    expect(createBotSchema.parse(valid)).toMatchObject(valid);
+  });
+
+  it("rejects non-numeric account logins", () => {
+    expect(() => createBotSchema.parse({ ...valid, accountLogin: "51ABC" })).toThrow();
+  });
+
+  it("rejects invalid symbols and magic numbers", () => {
+    expect(() => createBotSchema.parse({ ...valid, symbol: "EUR USD" })).toThrow();
+    expect(() => createBotSchema.parse({ ...valid, magicNumber: 0 })).toThrow();
+    expect(() => createBotSchema.parse({ ...valid, magicNumber: 1.5 })).toThrow();
+  });
+});
+
+describe("createCommandSchema", () => {
+  it("requires a scope for CLOSE_ALL", () => {
+    expect(() => createCommandSchema.parse({ type: "CLOSE_ALL" })).toThrow();
+    expect(createCommandSchema.parse({ type: "CLOSE_ALL", closeScope: "BOTH" })).toMatchObject({
+      closeScope: "BOTH",
+    });
+  });
+
+  it("rejects a scope on lifecycle commands", () => {
+    expect(() => createCommandSchema.parse({ type: "START", closeScope: "BOTH" })).toThrow();
+  });
+});
+
+describe("createUserSchema", () => {
+  it("enforces a 12 character minimum password", () => {
+    const base = { email: "user@example.com", name: "Test User" };
+    expect(() => createUserSchema.parse({ ...base, password: "short", role: "USER" })).toThrow();
+    expect(
+      createUserSchema.parse({ ...base, password: "long-enough-password", role: "USER" }).role,
+    ).toBe("USER");
+  });
+
+  it("defaults the role to viewer", () => {
+    expect(
+      createUserSchema.parse({
+        email: "user@example.com",
+        name: "Test User",
+        password: "long-enough-password",
+      }).role,
+    ).toBe("VIEWER");
+  });
+});
+
+describe("teamSettingsSchema", () => {
+  const valid = {
+    vpsOnlineThresholdSeconds: 30,
+    vpsDelayedThresholdSeconds: 60,
+    agentHeartbeatIntervalSeconds: 10,
+    botHeartbeatIntervalSeconds: 10,
+    telemetryRetentionDays: 7,
+    agentLogRetentionDays: 30,
+  };
+
+  it("accepts sane thresholds", () => {
+    expect(teamSettingsSchema.parse(valid)).toMatchObject(valid);
+  });
+
+  it("requires delayed to exceed online", () => {
+    expect(() =>
+      teamSettingsSchema.parse({ ...valid, vpsDelayedThresholdSeconds: 30 }),
+    ).toThrow();
+  });
+
+  it("rejects negative or absurd retention", () => {
+    expect(() => teamSettingsSchema.parse({ ...valid, telemetryRetentionDays: 0 })).toThrow();
+    expect(() => teamSettingsSchema.parse({ ...valid, agentLogRetentionDays: 9999 })).toThrow();
+  });
+});
+
+describe("updatePermissionsSchema", () => {
+  it("rejects unknown capabilities", () => {
+    expect(() =>
+      updatePermissionsSchema.parse({
+        permissions: [{ accountId: "a1", capabilities: ["SUPERUSER"] }],
+      }),
+    ).toThrow();
+    expect(
+      updatePermissionsSchema.parse({
+        permissions: [{ accountId: "a1", capabilities: ["MONITOR", "CLOSE"] }],
+      }).permissions[0]?.capabilities,
+    ).toEqual(["MONITOR", "CLOSE"]);
+  });
+});
+
+describe("tradeQuerySchema", () => {
+  it("coerces pagination and rejects invalid dates", () => {
+    expect(tradeQuerySchema.parse({ page: "2", pageSize: "50" })).toMatchObject({
+      page: 2,
+      pageSize: 50,
+    });
+    expect(() => tradeQuerySchema.parse({ from: "not-a-date" })).toThrow();
+  });
+});

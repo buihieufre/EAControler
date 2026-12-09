@@ -1,0 +1,60 @@
+{
+  "name": "mt5-bot-platform",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.18.3",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n web,gateway -c cyan,magenta \"pnpm dev:web\" \"pnpm dev:gateway\"",
+    "dev:web": "pnpm --filter @mt5/web dev",
+    "dev:gateway": "pnpm --filter @mt5/gateway dev",
+    "dev:agent": "pnpm --filter @mt5/agent dev -- --console",
+    "build": "pnpm --filter @mt5/web build && pnpm --filter @mt5/gateway build && pnpm --filter @mt5/agent build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:studio": "prisma studio",
+    "db:reset": "prisma migrate reset --force",
+    "smoke": "tsx scripts/smoke-api.ts",
+    "agent:install": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/windows/Install-MT5PlatformAgent.ps1",
+    "agent:uninstall": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/windows/Uninstall-MT5PlatformAgent.ps1",
+    "agent:update": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/windows/Update-MT5PlatformAgent.ps1"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@prisma/client": "6.19.3",
+    "@types/node": "^24.10.1",
+    "concurrently": "^9.2.1",
+    "dotenv": "^17.2.3",
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2",
+    "prisma": "6.19.3",
+    "tsx": "^4.23.15",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^3.2.7"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "esbuild",
+      "prisma",
+      "sharp",
+      "unrs-resolver"
+    ]
+  }
+}

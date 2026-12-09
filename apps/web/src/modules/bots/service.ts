@@ -1,0 +1,462 @@
+import { prisma } from "@/lib/prisma";
+import type { AuthContext } from "@/lib/auth";
+import { auditFromContext } from "@/lib/audit";
+import { ConflictError, NotFoundError } from "@/lib/errors";
+import { getAccessScope, requireAdmin, requireBotAccess } from "@/lib/scope";
+import { iso, num } from "@/lib/serialize";
+import { randomToken } from "@/lib/crypto";
+import {
+  effectiveAccountCapabilities,
+  isBotHeartbeatStale,
+  type Capability,
+} from "@mt5/shared-types";
+import { DEFAULT_RUNTIME_CONFIG, runtimeConfigSchema, type BotState } from "@mt5/protocol";
+import type { CreateBotInput, UpdateBotInput } from "@mt5/validation";
+import { commandInclude, toCommandDto } from "@/modules/commands/service";
+import type { PositionSide } from "@prisma/client";
+
+export interface BotListParams {
+  page: number;
+  pageSize: number;
+  accountId?: string;
+  terminalId?: string;
+  state?: string;
+  search?: string;
+}
+
+function startOfUtcDay(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+function displayState(actualState: string, lastHeartbeatAt: Date | null): BotState {
+  if (isBotHeartbeatStale(lastHeartbeatAt)) return "OFFLINE";
+  return actualState as BotState;
+}
+
+async function capabilitiesForAccounts(
+  ctx: AuthContext,
+  accountIds: string[],
+): Promise<Map<string, Capability[]>> {
+  if (ctx.role === "ADMIN") {
+    return new Map(accountIds.map((id) => [id, effectiveAccountCapabilities("ADMIN", [])]));
+  }
+  const permissions = await prisma.accountPermission.findMany({
+    where: { userId: ctx.user.id, teamId: ctx.team.id, accountId: { in: accountIds } },
+    select: { accountId: true, capabilities: true },
+  });
+  const map = new Map<string, Capability[]>();
+  for (const accountId of accountIds) {
+    const permission = permissions.find((p) => p.accountId === accountId);
+    map.set(
+      accountId,
+      effectiveAccountCapabilities(ctx.role, (permission?.capabilities ?? []) as Capability[]),
+    );
+  }
+  return map;
+}
+
+export async function listBots(ctx: AuthContext, params: BotListParams) {
+  const scope = await getAccessScope(ctx);
+  const where = {
+    teamId: ctx.team.id,
+    deletedAt: null,
+    isArchived: false,
+    accountId: { in: scope.accountIds },
+    ...(params.accountId ? { accountId: params.accountId } : {}),
+    ...(params.terminalId ? { terminalId: params.terminalId } : {}),
+    ...(params.state && params.state !== "ALL" ? { actualState: params.state as never } : {}),
+    ...(params.search
+      ? {
+          OR: [
+            { name: { contains: params.search, mode: "insensitive" as const } },
+            { strategy: { contains: params.search, mode: "insensitive" as const } },
+            { symbol: { contains: params.search, mode: "insensitive" as const } },
+          ],
+        }
+      : {}),
+  };
+
+  const [total, bots, capabilities] = await Promise.all([
+    prisma.bot.count({ where }),
+    prisma.bot.findMany({
+      where,
+      include: {
+        account: { select: { id: true, login: true, broker: true, currency: true } },
+        terminal: {
+          select: {
+            id: true,
+            terminalKey: true,
+            vps: { select: { id: true, name: true } },
+          },
+        },
+        instances: {
+          orderBy: [{ lastHeartbeatAt: "desc" }, { connectedAt: "desc" }],
+          take: 1,
+          select: {
+            eaInstanceId: true,
+            status: true,
+            lastHeartbeatAt: true,
+            lastError: true,
+            version: true,
+            runtimeConfigVersion: true,
+          },
+        },
+      },
+      orderBy: { name: "asc" },
+      skip: (params.page - 1) * params.pageSize,
+      take: params.pageSize,
+    }),
+    capabilitiesForAccounts(ctx, scope.accountIds),
+  ]);
+
+  const botIds = bots.map((bot) => bot.id);
+  const [positionTotals, tradeTotals] = await Promise.all([
+    prisma.positionSnapshot.groupBy({
+      by: ["botId"],
+      where: { botId: { in: botIds }, teamId: ctx.team.id },
+      _sum: { profit: true },
+    }),
+    prisma.trade.groupBy({
+      by: ["botId"],
+      where: { botId: { in: botIds }, teamId: ctx.team.id, closedAt: { gte: startOfUtcDay() } },
+      _sum: { profit: true, commission: true, swap: true },
+    }),
+  ]);
+
+  const floatingMap = new Map(
+    positionTotals.map((row) => [row.botId, row._sum.profit ? num(row._sum.profit) : 0]),
+  );
+  const dailyMap = new Map(
+    tradeTotals.map((row) => [
+      row.botId,
+      num(row._sum.profit) + num(row._sum.commission) + num(row._sum.swap),
+    ]),
+  );
+
+  const items = bots
+    .map((bot) => {
+      const instance = bot.instances[0] ?? null;
+      const state = displayState(bot.actualState, instance?.lastHeartbeatAt ?? null);
+      return {
+        id: bot.id,
+        name: bot.name,
+        strategy: bot.strategy,
+        symbol: bot.symbol,
+        magicNumber: bot.magicNumber,
+        botKey: bot.botKey,
+        account: {
+          id: bot.account.id,
+          login: bot.account.login,
+          broker: bot.account.broker,
+          currency: bot.account.currency,
+        },
+        terminal: {
+          id: bot.terminal.id,
+          terminalKey: bot.terminal.terminalKey,
+          vpsId: bot.terminal.vps.id,
+          vpsName: bot.terminal.vps.name,
+        },
+        actualState: state,
+        storedActualState: bot.actualState,
+        desiredState: bot.desiredState,
+        runtimeConfigVersion: bot.runtimeConfigVersion,
+        eaInstanceId: instance?.eaInstanceId ?? null,
+        lastHeartbeatAt: iso(instance?.lastHeartbeatAt ?? null),
+        lastError: instance?.lastError ?? null,
+        floatingPl: floatingMap.get(bot.id) ?? 0,
+        dailyPl: dailyMap.get(bot.id) ?? 0,
+        capabilities: capabilities.get(bot.accountId) ?? [],
+      };
+    })
+    .filter((bot): bot is NonNullable<typeof bot> => bot !== null);
+
+  return { total, items };
+}
+
+export async function getBotDetail(ctx: AuthContext, botId: string) {
+  const { bot, capabilities } = await requireBotAccess(ctx, botId);
+
+  const full = await prisma.bot.findUniqueOrThrow({
+    where: { id: bot.id },
+    include: {
+      account: true,
+      terminal: { include: { vps: true } },
+      instances: { orderBy: [{ lastHeartbeatAt: "desc" }, { connectedAt: "desc" }] },
+    },
+  });
+
+  const [positions, pendingOrders, trades, commands, logs, publishedConfig, aggregates] =
+    await Promise.all([
+      prisma.positionSnapshot.findMany({
+        where: { botId: bot.id, teamId: ctx.team.id },
+        orderBy: { openedAt: "desc" },
+      }),
+      prisma.pendingOrderSnapshot.findMany({
+        where: { botId: bot.id, teamId: ctx.team.id },
+        orderBy: { placedAt: "desc" },
+      }),
+      prisma.trade.findMany({
+        where: { botId: bot.id, teamId: ctx.team.id },
+        orderBy: { closedAt: "desc" },
+        take: 50,
+      }),
+      prisma.command.findMany({
+        where: { botId: bot.id, teamId: ctx.team.id },
+        include: commandInclude,
+        orderBy: { createdAt: "desc" },
+        take: 15,
+      }),
+      prisma.agentLog.findMany({
+        where: { vpsId: full.terminal.vps.id, teamId: ctx.team.id },
+        orderBy: { createdAt: "desc" },
+        take: 25,
+      }),
+      prisma.botConfigurationVersion.findFirst({
+        where: {
+          botId: bot.id,
+          version: bot.runtimeConfigVersion,
+        },
+      }),
+      prisma.trade.aggregate({
+        where: { botId: bot.id, teamId: ctx.team.id },
+        _sum: { profit: true, commission: true, swap: true },
+        _count: true,
+      }),
+    ]);
+
+  const instance = full.instances[0] ?? null;
+  const state = displayState(full.actualState, instance?.lastHeartbeatAt ?? null);
+  const closedProfit =
+    num(aggregates._sum.profit) + num(aggregates._sum.commission) + num(aggregates._sum.swap);
+  const runtimeConfig = publishedConfig
+    ? runtimeConfigSchema.safeParse(publishedConfig.config)
+    : null;
+
+  return {
+    id: full.id,
+    name: full.name,
+    strategy: full.strategy,
+    symbol: full.symbol,
+    magicNumber: full.magicNumber,
+    botKey: full.botKey,
+    desiredState: full.desiredState,
+    actualState: state,
+    storedActualState: full.actualState,
+    runtimeConfigVersion: full.runtimeConfigVersion,
+    configInSync: instance
+      ? instance.runtimeConfigVersion >= full.runtimeConfigVersion && instance.status !== "OFFLINE"
+      : false,
+    createdAt: iso(full.createdAt),
+    account: {
+      id: full.account.id,
+      login: full.account.login,
+      broker: full.account.broker,
+      server: full.account.server,
+      currency: full.account.currency,
+      leverage: full.account.leverage,
+      balance: num(full.account.balance),
+      equity: num(full.account.equity),
+      floatingPl: num(full.account.floatingPl),
+    },
+    terminal: {
+      id: full.terminal.id,
+      terminalKey: full.terminal.terminalKey,
+      path: full.terminal.path,
+      version: full.terminal.version,
+      status: full.terminal.status,
+      vpsId: full.terminal.vps.id,
+      vpsName: full.terminal.vps.name,
+    },
+    instance: instance
+      ? {
+          id: instance.id,
+          eaInstanceId: instance.eaInstanceId,
+          status: instance.status,
+          version: instance.version,
+          symbol: instance.symbol,
+          runtimeConfigVersion: instance.runtimeConfigVersion,
+          lastHeartbeatAt: iso(instance.lastHeartbeatAt),
+          lastError: instance.lastError,
+          connectedAt: iso(instance.connectedAt),
+        }
+      : null,
+    positions: positions.map((position) => ({
+      id: position.id,
+      ticket: position.ticket,
+      symbol: position.symbol,
+      side: position.side as PositionSide,
+      volume: num(position.volume),
+      openPrice: num(position.openPrice),
+      currentPrice: num(position.currentPrice),
+      stopLoss: position.stopLoss === null ? null : num(position.stopLoss),
+      takeProfit: position.takeProfit === null ? null : num(position.takeProfit),
+      profit: num(position.profit),
+      swap: num(position.swap),
+      commission: num(position.commission),
+      magicNumber: position.magicNumber,
+      openedAt: iso(position.openedAt),
+    })),
+    pendingOrders: pendingOrders.map((order) => ({
+      id: order.id,
+      ticket: order.ticket,
+      symbol: order.symbol,
+      orderType: order.orderType,
+      volume: num(order.volume),
+      price: num(order.price),
+      stopLoss: order.stopLoss === null ? null : num(order.stopLoss),
+      takeProfit: order.takeProfit === null ? null : num(order.takeProfit),
+      magicNumber: order.magicNumber,
+      placedAt: iso(order.placedAt),
+    })),
+    trades: trades.map((trade) => ({
+      id: trade.id,
+      ticket: trade.ticket,
+      symbol: trade.symbol,
+      side: trade.side,
+      volume: num(trade.volume),
+      entryPrice: trade.entryPrice === null ? null : num(trade.entryPrice),
+      exitPrice: trade.exitPrice === null ? null : num(trade.exitPrice),
+      profit: num(trade.profit),
+      commission: num(trade.commission),
+      swap: num(trade.swap),
+      closedAt: iso(trade.closedAt),
+    })),
+    performance: {
+      floatingPl: positions.reduce((sum, position) => sum + num(position.profit), 0),
+      closedProfit,
+      tradeCount: aggregates._count,
+      winRate:
+        trades.length > 0
+          ? (trades.filter((trade) => num(trade.profit) > 0).length / trades.length) * 100
+          : null,
+    },
+    runtimeConfig: runtimeConfig?.success ? runtimeConfig.data : DEFAULT_RUNTIME_CONFIG,
+    commands: commands.map(toCommandDto),
+    logs: logs.map((log) => ({
+      id: log.id,
+      level: log.level,
+      message: log.message,
+      context: log.context,
+      createdAt: iso(log.createdAt),
+    })),
+    capabilities,
+  };
+}
+
+export async function createBot(ctx: AuthContext, input: CreateBotInput) {
+  requireAdmin(ctx);
+  const terminal = await prisma.terminal.findFirst({
+    where: { id: input.terminalId, teamId: ctx.team.id, vps: { deletedAt: null } },
+    include: { vps: { select: { id: true, name: true } } },
+  });
+  if (!terminal) throw new NotFoundError("Terminal not found");
+
+  const existingBot = await prisma.bot.findFirst({
+    where: {
+      teamId: ctx.team.id,
+      account: { login: input.accountLogin, server: input.accountServer },
+      magicNumber: input.magicNumber,
+    },
+  });
+  if (existingBot) throw new ConflictError("This Magic Number is already used by another bot on the account");
+
+  const botKey = randomToken(12);
+  const result = await prisma.$transaction(async (tx) => {
+    const account = await tx.tradingAccount.upsert({
+      where: {
+        teamId_login_server: {
+          teamId: ctx.team.id,
+          login: input.accountLogin,
+          server: input.accountServer,
+        },
+      },
+      create: {
+        teamId: ctx.team.id,
+        login: input.accountLogin,
+        broker: input.accountBroker ?? "Unknown",
+        server: input.accountServer,
+        currency: input.accountCurrency ?? "USD",
+        status: "UNKNOWN",
+      },
+      update: {
+        deletedAt: null,
+        ...(input.accountBroker ? { broker: input.accountBroker } : {}),
+        ...(input.accountCurrency ? { currency: input.accountCurrency } : {}),
+      },
+    });
+
+    const bot = await tx.bot.create({
+      data: {
+        teamId: ctx.team.id,
+        accountId: account.id,
+        terminalId: terminal.id,
+        name: input.name,
+        strategy: input.strategy,
+        symbol: input.symbol,
+        magicNumber: input.magicNumber,
+        botKey,
+        desiredState: "STOPPED",
+        actualState: "OFFLINE",
+        createdById: ctx.user.id,
+        runtimeConfigVersion: 1,
+      },
+    });
+
+    const configuration = await tx.botConfiguration.create({
+      data: { botId: bot.id, currentVersion: 1 },
+    });
+    await tx.botConfigurationVersion.create({
+      data: {
+        teamId: ctx.team.id,
+        botId: bot.id,
+        configurationId: configuration.id,
+        version: 1,
+        config: DEFAULT_RUNTIME_CONFIG,
+        publishedAt: new Date(),
+        changeNote: "Initial default configuration",
+        createdById: ctx.user.id,
+      },
+    });
+
+    return { bot, account };
+  });
+
+  await auditFromContext(ctx, "bot.create", "bot", result.bot.id, {
+    name: input.name,
+    accountId: result.account.id,
+    terminalId: terminal.id,
+    magicNumber: input.magicNumber,
+  });
+
+  return {
+    id: result.bot.id,
+    name: result.bot.name,
+    botKey,
+    accountId: result.account.id,
+    terminalId: terminal.id,
+  };
+}
+
+export async function updateBot(ctx: AuthContext, botId: string, input: UpdateBotInput) {
+  requireAdmin(ctx);
+  const bot = await prisma.bot.findFirst({
+    where: { id: botId, teamId: ctx.team.id, deletedAt: null },
+  });
+  if (!bot) throw new NotFoundError("Bot not found");
+
+  const updated = await prisma.bot.update({
+    where: { id: botId },
+    data: { name: input.name, strategy: input.strategy },
+  });
+  await auditFromContext(ctx, "bot.update", "bot", botId, {
+    fields: Object.keys(input),
+  });
+  return { id: updated.id, name: updated.name };
+}
+
+/** Public helper for the webhook-facing enrollment UI. */
+export async function getBotIdentity(ctx: AuthContext, botId: string) {
+  const { bot } = await requireBotAccess(ctx, botId);
+  return { botKey: bot.botKey, magicNumber: bot.magicNumber, symbol: bot.symbol };
+}

@@ -1,0 +1,85 @@
+# Project Status
+
+> Last updated: 2026-12-09 (Phase 9 close-out)
+
+This document is the canonical, always-honest status of the MT5 Bot Management
+Platform. It is updated as part of the final delivery and must never claim
+deployment, compilation or runtime success without recorded evidence.
+
+## 1. Current state
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Monorepo scaffold (pnpm + Next 15 + Prisma + Socket.IO + agent) | ✅ Complete | `pnpm install` clean |
+| Prisma schema + migrations (`init`, `bot_instance_runtime_config`) | ✅ Applied | `prisma migrate deploy` clean against `mt5_platform` / `mt5_platform_test` |
+| Shared packages (`@mt5/protocol`, `@mt5/shared-types`, `@mt5/validation`, `@mt5/config`) | ✅ Complete | unit tests pass |
+| Web app (API + pages) | ✅ Complete | typecheck + build pass |
+| Gateway (Socket.IO + dispatcher + sweeper) | ✅ Complete | typecheck passes |
+| Windows Agent (DPAPI, IPC, gateway client) | ✅ Complete | typecheck passes |
+| MQL5 EA (`mql5/PlatformBridgeEA.mq5`) | ⚠️ Written, **not compiled** | No MetaEditor/MSYS2 toolchain on this machine |
+| PostgreSQL via Docker Compose | ✅ Running | `localhost:5433`, container `mt5-platform-postgres` |
+| Seed script | ✅ Working | `pnpm db:seed` ok, seeded team `operations` |
+| Unit tests | ✅ 37/37 passing | `pnpm test` |
+| Integration tests (RBAC + commands) | ✅ 14/14 passing | `pnpm test:integration` vs `mt5_platform_test` |
+| HTTP smoke script | ✅ Passing | `pnpm smoke` (login → me → dashboard → lists → bot detail → realtime token → logout) |
+| Web production build | ✅ Passing | `pnpm --filter @mt5/web build` |
+| Gateway dev runtime | ✅ Healthy | `GET :4001/health` → `status: ok` |
+| Web runtime | ✅ Healthy | `GET :3000/api/v1/health` → `status: ok` |
+| Agent runtime on real VPS | ❌ Not deployed | Not yet enrolled on any Windows host |
+
+## 2. Phase completion
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 | Scaffold, DB, shared packages, env | ✅ Done |
+| 2 | Web security core, auth, RBAC foundations | ✅ Done |
+| 3 | REST API modules | ✅ Done |
+| 4 | Gateway + realtime | ✅ Done |
+| 5 | Agent + MQL5 EA | ⚠️ Code complete, EA compile + agent deploy unverified |
+| 6 | UI pages | ✅ Done |
+| 7 | Feature components/dialogs | ✅ Done |
+| 8 | Tests, seed, smoke, docs, deployment configs | ✅ Done (this delivery) |
+| 9 | Final readiness report & close-out | ✅ Done — see `docs/READINESS.md` |
+
+## 3. Honest readiness assessment (final)
+
+**Verified in this environment:**
+
+- Full typecheck chain green for web, gateway and agent.
+- Web production build succeeds; running server serves authenticated APIs.
+- Unit + integration suites green against a migrated test database.
+- Seed executes cleanly; smoke suite passes end-to-end (auth, RBAC-listed
+  resources, bot detail, realtime token issuance, logout).
+- Gateway and web health endpoints return `ok`.
+
+**Not verifiable here:**
+
+- MQL5 EA compilation (requires Windows + MetaTrader 5 terminal + MetaEditor).
+- Agent installation, enrollment, real MT5 terminal discovery on a Windows VPS.
+- Real production deployment (no credentials / infra access available).
+
+**Conclusion:** The platform source, database schema, API, realtime gateway,
+agent and web app are complete and internally verified to the extent possible on
+this Linux/WSL host. Remaining human steps are enumerated in
+`docs/DEPLOYMENT_CHECKLIST.md`.
+
+## 4. Quick start (current dev state)
+
+```bash
+pnpm docker:up        # or: docker compose up -d postgres
+pnpm db:migrate
+pnpm db:seed
+pnpm dev               # web :3000, gateway :4001
+pnpm smoke             # against http://localhost:3000
+pnpm test             # unit
+pnpm test:integration # vs mt5_platform_test
+```
+
+Seed sign-in: `admin@example.com` / `ChangeMe123!ChangeMe` (change immediately).
+
+## 5. Runtime entry points
+
+- Web app: `http://localhost:3000`
+- Gateway health: `http://localhost:4001/health`
+- Agent local IPC: `http://127.0.0.1:47831` (loopback only, token gated)
+- PostgreSQL: `localhost:5433` (db `mt5_platform` / `mt5_platform_test`)

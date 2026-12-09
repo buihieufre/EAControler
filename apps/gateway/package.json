@@ -1,0 +1,35 @@
+{
+  "name": "@mt5/gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup src/index.ts --format esm --platform node --target node20 --out-dir dist --clean",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mt5/config": "workspace:*",
+    "@mt5/protocol": "workspace:*",
+    "@mt5/shared-types": "workspace:*",
+    "@mt5/validation": "workspace:*",
+    "@prisma/client": "6.19.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "jose": "^6.1.3",
+    "socket.io": "^4.8.4",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^4.17.25",
+    "@types/node": "^24.10.1",
+    "tsx": "^4.23.15",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

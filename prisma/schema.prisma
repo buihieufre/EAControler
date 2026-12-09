@@ -1,0 +1,718 @@
+// MT5 Bot Management Platform — PostgreSQL schema
+// PostgreSQL is the source of truth. Realtime events are notifications only.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Enums ───────────────────────────
+
+enum Role {
+  ADMIN
+  USER
+  VIEWER
+}
+
+enum Capability {
+  MONITOR
+  START
+  PAUSE
+  STOP
+  CONFIG
+  CLOSE
+}
+
+enum VpsStatus {
+  ONLINE
+  DELAYED
+  OFFLINE
+  ERROR
+}
+
+enum AgentStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum TerminalStatus {
+  ONLINE
+  OFFLINE
+  ERROR
+}
+
+enum AccountStatus {
+  ONLINE
+  OFFLINE
+  UNKNOWN
+}
+
+enum BotDesiredState {
+  RUNNING
+  PAUSED
+  STOPPED
+}
+
+enum BotActualState {
+  RUNNING
+  PAUSED
+  STOPPED
+  CLOSING
+  ERROR
+  OFFLINE
+}
+
+enum CommandType {
+  START
+  PAUSE
+  RESUME
+  STOP
+  UPDATE_CONFIG
+  CLOSE_POSITIONS
+  CLOSE_PENDING_ORDERS
+  CLOSE_ALL
+}
+
+enum CloseScope {
+  POSITIONS
+  PENDING
+  BOTH
+}
+
+enum CommandState {
+  PENDING
+  DISPATCHED
+  ACKNOWLEDGED
+  EXECUTING
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+enum PositionSide {
+  BUY
+  SELL
+}
+
+enum TradeDirection {
+  BUY
+  SELL
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+}
+
+// ─────────────────────────── Teams & users ───────────────────────────
+
+model Team {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  members         TeamMembership[]
+  permissions     AccountPermission[]
+  vps             Vps[]
+  agents          Agent[]
+  enrollmentTokens AgentEnrollmentToken[]
+  terminals       Terminal[]
+  accounts        TradingAccount[]
+  accountSessions AccountSession[]
+  bots            Bot[]
+  commands        Command[]
+  positions       PositionSnapshot[]
+  pendingOrders   PendingOrderSnapshot[]
+  trades          Trade[]
+  telemetry       Telemetry[]
+  auditLogs       AuditLog[]
+  agentLogs       AgentLog[]
+  settings        TeamSetting[]
+  configVersions  BotConfigurationVersion[]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  memberships        TeamMembership[]
+  sessions           Session[]
+  accountPermissions AccountPermission[]
+  requestedCommands  Command[]               @relation("CommandRequester")
+  auditLogs          AuditLog[]              @relation("AuditActor")
+  configVersions     BotConfigurationVersion[] @relation("ConfigAuthor")
+  createdBots        Bot[]                   @relation("BotCreator")
+  createdEnrollments AgentEnrollmentToken[]  @relation("EnrollmentCreator")
+}
+
+model TeamMembership {
+  id        String   @id @default(cuid())
+  teamId    String
+  userId    String
+  role      Role     @default(VIEWER)
+  createdAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([userId])
+}
+
+model Session {
+  id           String    @id @default(cuid())
+  userId       String
+  tokenHash    String    @unique
+  csrfHash     String
+  expiresAt    DateTime
+  createdAt    DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+  revokedAt    DateTime?
+  ip           String?
+  userAgent    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model TeamSetting {
+  id        String   @id @default(cuid())
+  teamId    String
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, key])
+}
+
+// ─────────────────────────── VPS / agents / terminals ───────────────────────────
+
+model Vps {
+  id             String    @id @default(cuid())
+  teamId         String
+  name           String
+  hostname       String?
+  notes          String?
+  status         VpsStatus @default(OFFLINE)
+  os             String?
+  cpuPercent     Float?
+  memoryPercent  Float?
+  lastSeenAt     DateTime?
+  enrolledAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  team             Team                   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  agent            Agent?
+  terminals        Terminal[]
+  commands         Command[]
+  telemetry        Telemetry[]
+  logs             AgentLog[]
+  enrollmentTokens AgentEnrollmentToken[]
+
+  @@unique([teamId, name])
+  @@index([teamId, status])
+}
+
+model Agent {
+  id          String      @id @default(cuid())
+  teamId      String
+  vpsId       String      @unique
+  name        String
+  tokenHash   String      @unique
+  status      AgentStatus @default(ACTIVE)
+  version     String?
+  protocolVersion Int?
+  lastSeenAt  DateTime?
+  lastIp      String?
+  enrolledAt  DateTime    @default(now())
+  revokedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  team              Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  vps               Vps               @relation(fields: [vpsId], references: [id], onDelete: Cascade)
+  logs              AgentLog[]
+  commandExecutions CommandExecution[]
+
+  @@index([teamId])
+}
+
+model AgentEnrollmentToken {
+  id          String    @id @default(cuid())
+  teamId      String
+  vpsId       String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  team      Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  vps       Vps   @relation(fields: [vpsId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("EnrollmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([vpsId])
+}
+
+model Terminal {
+  id               String         @id @default(cuid())
+  teamId           String
+  vpsId            String
+  terminalKey      String
+  path             String
+  version          String?
+  status           TerminalStatus @default(OFFLINE)
+  currentAccountId String?        @unique
+  lastSeenAt       DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  team           Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  vps            Vps             @relation(fields: [vpsId], references: [id], onDelete: Cascade)
+  currentAccount TradingAccount? @relation("TerminalCurrentAccount", fields: [currentAccountId], references: [id], onDelete: SetNull)
+  accountSessions AccountSession[]
+  bots           Bot[]
+  instances      BotInstance[]
+  commands       Command[]
+  telemetry      Telemetry[]
+
+  @@unique([vpsId, terminalKey])
+  @@index([teamId, status])
+}
+
+// ─────────────────────────── Trading accounts ───────────────────────────
+
+model TradingAccount {
+  id              String        @id @default(cuid())
+  teamId          String
+  login           String
+  broker          String
+  server          String
+  currency        String        @default("USD")
+  leverage        Int?
+  balance         Decimal       @default(0) @db.Decimal(18, 2)
+  equity          Decimal       @default(0) @db.Decimal(18, 2)
+  margin          Decimal       @default(0) @db.Decimal(18, 2)
+  freeMargin      Decimal       @default(0) @db.Decimal(18, 2)
+  floatingPl      Decimal       @default(0) @db.Decimal(18, 2)
+  status          AccountStatus @default(UNKNOWN)
+  lastUpdateAt    DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+
+  team           Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  currentTerminal Terminal?          @relation("TerminalCurrentAccount")
+  permissions    AccountPermission[]
+  sessions       AccountSession[]
+  bots           Bot[]
+  instances      BotInstance[]
+  positions      PositionSnapshot[]
+  pendingOrders  PendingOrderSnapshot[]
+  trades         Trade[]
+  commands       Command[]
+  telemetry      Telemetry[]
+
+  @@unique([teamId, login, server])
+  @@index([teamId, status])
+}
+
+model AccountPermission {
+  id           String       @id @default(cuid())
+  teamId       String
+  userId       String
+  accountId    String
+  capabilities Capability[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  team    Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, accountId])
+  @@index([accountId])
+}
+
+/// Historical association of an account to a terminal. The terminal's
+/// currently attached account is Terminal.currentAccountId.
+model AccountSession {
+  id         String    @id @default(cuid())
+  teamId     String
+  accountId  String
+  terminalId String
+  startedAt  DateTime  @default(now())
+  endedAt    DateTime?
+
+  team     Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  account  TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  terminal Terminal       @relation(fields: [terminalId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, startedAt])
+  @@index([terminalId, endedAt])
+}
+
+// ─────────────────────────── Bots & configuration ───────────────────────────
+
+model Bot {
+  id                  String           @id @default(cuid())
+  teamId              String
+  accountId           String
+  terminalId          String
+  name                String
+  strategy            String
+  symbol              String
+  magicNumber         Int
+  botKey              String           @unique
+  desiredState        BotDesiredState  @default(STOPPED)
+  actualState         BotActualState   @default(OFFLINE)
+  runtimeConfigVersion Int             @default(0)
+  createdById         String?
+  isArchived          Boolean          @default(false)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  deletedAt           DateTime?
+
+  team          Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  account       TradingAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  terminal      Terminal        @relation(fields: [terminalId], references: [id], onDelete: Cascade)
+  createdBy     User?           @relation("BotCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  configuration BotConfiguration?
+  configVersions BotConfigurationVersion[]
+  instances     BotInstance[]
+  commands      Command[]
+  positions     PositionSnapshot[]
+  pendingOrders PendingOrderSnapshot[]
+  trades        Trade[]
+telemetry     Telemetry[]
+
+  @@unique([accountId, magicNumber])
+  @@index([teamId, accountId])
+  @@index([terminalId])
+  @@index([teamId, isArchived])
+}
+
+model BotInstance {
+  id              String         @id @default(cuid())
+  botId           String
+  accountId       String
+  terminalId      String
+  eaInstanceId    String         @unique
+  status          BotActualState @default(OFFLINE)
+  version         String?
+  symbol          String?
+  magicNumber     Int?
+  runtimeConfigVersion Int       @default(0)
+  lastHeartbeatAt DateTime?
+  lastError       String?
+  connectedAt     DateTime       @default(now())
+  disconnectedAt  DateTime?
+
+  bot      Bot           @relation(fields: [botId], references: [id], onDelete: Cascade)
+  account  TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  terminal Terminal      @relation(fields: [terminalId], references: [id], onDelete: Cascade)
+  commands Command[]
+
+  @@index([botId])
+  @@index([lastHeartbeatAt])
+}
+
+model BotConfiguration {
+  id             String   @id @default(cuid())
+  botId          String   @unique
+  currentVersion Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  bot      Bot                      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  versions BotConfigurationVersion[]
+
+  @@index([botId])
+}
+
+model BotConfigurationVersion {
+  id              String    @id @default(cuid())
+  teamId          String
+  botId           String
+  configurationId String
+  version         Int
+  config          Json
+  changeNote      String?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  publishedAt     DateTime?
+
+  team          Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  bot           Bot              @relation(fields: [botId], references: [id], onDelete: Cascade)
+  configuration BotConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+  createdBy     User?            @relation("ConfigAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([botId, version])
+  @@index([botId, createdAt])
+}
+
+// ─────────────────────────── Commands / outbox ───────────────────────────
+
+model Command {
+  id               String       @id @default(cuid())
+  teamId           String
+  accountId        String?
+  vpsId            String
+  terminalId       String?
+  botId            String?
+  botInstanceId    String?
+  type             CommandType
+  payload          Json
+  state            CommandState @default(PENDING)
+  schemaVersion    Int          @default(1)
+  idempotencyKey   String
+  requestedById    String?
+  createdAt        DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  expiresAt        DateTime
+  dispatchedAt     DateTime?
+  acknowledgedAt   DateTime?
+  completedAt      DateTime?
+  attemptCount     Int          @default(0)
+  lastErrorCode    String?
+  lastErrorMessage String?
+
+  team        Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  account     TradingAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  vps         Vps          @relation(fields: [vpsId], references: [id], onDelete: Cascade)
+  terminal    Terminal?    @relation(fields: [terminalId], references: [id], onDelete: SetNull)
+  bot         Bot?         @relation(fields: [botId], references: [id], onDelete: SetNull)
+  botInstance BotInstance? @relation(fields: [botInstanceId], references: [id], onDelete: SetNull)
+  requestedBy User?        @relation("CommandRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  executions  CommandExecution[]
+
+  @@unique([teamId, idempotencyKey])
+  @@index([state, createdAt])
+  @@index([terminalId, state])
+  @@index([botId, createdAt])
+  @@index([vpsId, state])
+}
+
+model CommandExecution {
+  id           String    @id @default(cuid())
+  commandId    String
+  agentId      String?
+  status       String
+  detail       Json?
+  errorCode    String?
+  errorMessage String?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  command Command @relation(fields: [commandId], references: [id], onDelete: Cascade)
+  agent   Agent?  @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
+  @@index([commandId])
+}
+
+model OutboxEvent {
+  id          String       @id @default(cuid())
+  topic       String
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  availableAt DateTime     @default(now())
+  processedAt DateTime?
+  lastError   String?
+  createdAt   DateTime     @default(now())
+
+  @@index([status, availableAt])
+}
+
+/// Deduplication ledger for realtime agent events (eventId is generated by
+/// the agent/EA and is stable across reconnects).
+model ProcessedEvent {
+  id         String   @id @default(cuid())
+  eventId    String   @unique
+  source     String
+  receivedAt DateTime @default(now())
+
+  @@index([receivedAt])
+}
+
+// ─────────────────────────── Trading data ───────────────────────────
+
+model PositionSnapshot {
+  id           String       @id @default(cuid())
+  teamId       String
+  accountId    String
+  botId        String?
+  ticket       String
+  symbol       String
+  side         PositionSide
+  volume       Decimal      @db.Decimal(18, 4)
+  openPrice    Decimal      @db.Decimal(18, 5)
+  currentPrice Decimal      @db.Decimal(18, 5)
+  stopLoss     Decimal?     @db.Decimal(18, 5)
+  takeProfit   Decimal?     @db.Decimal(18, 5)
+  profit       Decimal      @db.Decimal(18, 2)
+  commission   Decimal      @default(0) @db.Decimal(18, 2)
+  swap         Decimal      @default(0) @db.Decimal(18, 2)
+  magicNumber  Int?
+  openedAt     DateTime?
+  snapshotAt   DateTime     @default(now())
+
+  team    Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  account TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  bot     Bot?           @relation(fields: [botId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, ticket])
+  @@index([teamId, accountId])
+  @@index([botId])
+}
+
+model PendingOrderSnapshot {
+  id          String    @id @default(cuid())
+  teamId      String
+  accountId   String
+  botId       String?
+  ticket      String
+  symbol      String
+  orderType   String
+  volume      Decimal   @db.Decimal(18, 4)
+  price       Decimal   @db.Decimal(18, 5)
+  stopLoss    Decimal?  @db.Decimal(18, 5)
+  takeProfit  Decimal?  @db.Decimal(18, 5)
+  magicNumber Int?
+  placedAt    DateTime?
+  snapshotAt  DateTime  @default(now())
+
+  team    Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  account TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  bot     Bot?           @relation(fields: [botId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, ticket])
+  @@index([teamId, accountId])
+  @@index([botId])
+}
+
+/// A closed position (aggregated by position ticket). Attribution is derived
+/// from Magic Number and the unique (accountId, magicNumber) bot mapping.
+model Trade {
+  id                String         @id @default(cuid())
+  teamId            String
+  accountId         String
+  botId             String?
+  ticket            String
+  orderTicket       String?
+  symbol            String
+  side              TradeDirection
+  volume            Decimal        @db.Decimal(18, 4)
+  entryPrice        Decimal?       @db.Decimal(18, 5)
+  exitPrice         Decimal?       @db.Decimal(18, 5)
+  stopLoss          Decimal?       @db.Decimal(18, 5)
+  takeProfit        Decimal?       @db.Decimal(18, 5)
+  profit            Decimal        @default(0) @db.Decimal(18, 2)
+  commission        Decimal        @default(0) @db.Decimal(18, 2)
+  swap              Decimal        @default(0) @db.Decimal(18, 2)
+  magicNumber       Int?
+  openedAt          DateTime?
+  closedAt          DateTime?
+  attributionSource String         @default("UNATTRIBUTED")
+  createdAt         DateTime       @default(now())
+
+  team    Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  account TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  bot     Bot?           @relation(fields: [botId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, ticket])
+  @@index([teamId, accountId, closedAt])
+  @@index([botId, closedAt])
+  @@index([teamId, closedAt])
+}
+
+// ─────────────────────────── Telemetry / logs ───────────────────────────
+
+model Telemetry {
+  id         String    @id @default(cuid())
+  teamId     String
+  vpsId      String?
+  terminalId String?
+  accountId  String?
+  botId      String?
+  kind       String
+  payload    Json
+  recordedAt DateTime  @default(now())
+
+  team     Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  vps      Vps?            @relation(fields: [vpsId], references: [id], onDelete: SetNull)
+  terminal Terminal?       @relation(fields: [terminalId], references: [id], onDelete: SetNull)
+  account  TradingAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  bot      Bot?            @relation(fields: [botId], references: [id], onDelete: SetNull)
+
+  @@index([teamId, recordedAt])
+  @@index([botId, recordedAt])
+  @@index([accountId, recordedAt])
+  @@index([recordedAt])
+}
+
+model AgentLog {
+  id        String   @id @default(cuid())
+  teamId    String
+  vpsId     String
+  agentId   String?
+  level     LogLevel @default(INFO)
+  message   String
+  context   Json?
+  createdAt DateTime @default(now())
+
+  team  Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  vps   Vps    @relation(fields: [vpsId], references: [id], onDelete: Cascade)
+  agent Agent? @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
+  @@index([vpsId, createdAt])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  teamId       String
+  actorUserId  String?
+  action       String
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  ip           String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  team  Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  actor User? @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([teamId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([resourceType, resourceId])
+}
