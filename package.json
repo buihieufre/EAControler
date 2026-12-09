@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@10.18.3",
   "engines": {
-    "node": ">=20"
+    "node": ">=20 <25"
   },
   "scripts": {
     "dev": "concurrently -n web,gateway -c cyan,magenta \"pnpm dev:web\" \"pnpm dev:gateway\"",
