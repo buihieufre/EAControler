@@ -32,6 +32,8 @@ import { formatMoney, formatNumber, formatPrice, plClass, relativeTime } from "@
 import { useDebounced } from "@/lib/client/hooks";
 import type { AccountListItem, BotListItem, Paginated, TradeList } from "@/lib/client/types";
 
+export const dynamic = "force-dynamic";
+
 const PAGE_SIZE = 50;
 
 export default function TradesPage() {
