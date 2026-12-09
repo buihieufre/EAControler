@@ -3,6 +3,8 @@ import { ShieldCheck, TerminalSquare, Activity, Lock } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
 import { LoginForm } from "./login-form";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = { title: "Sign in" };
 
 const FEATURES = [
