@@ -132,12 +132,18 @@ function Install-NodeRuntime {
 
 function Install-Agent {
   if (-not $ReleaseAssetUrl) {
-    $ReleaseAssetUrl = "https://github.com/mt5-platform/mt5-bot-platform/releases/download/v$AgentVersion/mt5-agent-v$AgentVersion-win-x64.zip"
+    $ReleaseAssetUrl = "https://github.com/buihieufre/EAControler/releases/download/v$AgentVersion/mt5-agent-v$AgentVersion-win-x64.zip"
   }
   New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
   $tempZip = Join-Path ([System.IO.Path]::GetTempPath()) "mt5-agent-$AgentVersion.zip"
-  Write-Host "Downloading agent $AgentVersion from $ReleaseAssetUrl"
-  Invoke-WebRequest -Uri $ReleaseAssetUrl -OutFile $tempZip -UseBasicParsing
+  if (Test-Path -LiteralPath $ReleaseAssetUrl) {
+    # Local zip copied to the VPS beforehand (no GitHub Release needed).
+    Write-Host "Using local agent package: $ReleaseAssetUrl"
+    Copy-Item -LiteralPath $ReleaseAssetUrl -Destination $tempZip -Force
+  } else {
+    Write-Host "Downloading agent $AgentVersion from $ReleaseAssetUrl"
+    Invoke-WebRequest -Uri $ReleaseAssetUrl -OutFile $tempZip -UseBasicParsing
+  }
   Expand-Archive -Path $tempZip -DestinationPath $InstallDir -Force
   $scriptPath = Join-Path $InstallDir "dist\index.js"
   if (-not (Test-Path $scriptPath)) { throw "Agent script not found after extraction: $scriptPath" }
@@ -196,7 +202,9 @@ function Write-AgentConfig {
   }
   $configJson = $config | ConvertTo-Json -Depth 5
   $configFile = Join-Path $DataDir "agent.config.json"
-  Set-Content -Path $configFile -Value $configJson -Encoding UTF8
+  # Write UTF-8 WITHOUT BOM: Windows PowerShell 5.1's `-Encoding UTF8` emits
+  # a BOM, and the Node agent's JSON.parse rejects the BOM char outright.
+  [System.IO.File]::WriteAllText($configFile, $configJson, (New-Object System.Text.UTF8Encoding($false)))
   return $configFile
 }
 
@@ -223,7 +231,11 @@ Write-Host "Writing runtime config..."
 $localToken = New-LocalToken
 $agentConfig = Get-Content -Raw (Join-Path $DataDir "agent.config.json") | ConvertFrom-Json
 $agentId = $agentConfig.agentId
-$agentTokenProtected = Protect-Secret $agentConfig.agentTokenProtected
+# enroll already DPAPI-protects the agent token (machine scope); preserve it
+# as-is. Protecting it again here would nest the blob, and the agent (which
+# unprotects exactly once) would end up with the inner blob instead of the
+# token and fail gateway authentication forever.
+$agentTokenProtected = $agentConfig.agentTokenProtected
 # Re-write runtime config with the protected token preserved.
 $runtime = @{
   gatewayUrl = $GatewayUrl
@@ -236,7 +248,10 @@ $runtime = @{
   terminalDiscoveryIntervalSeconds = 30
 }
 $runtimeJson = $runtime | ConvertTo-Json -Depth 5
-Set-Content -Path (Join-Path $DataDir "agent.config.json") -Value $runtimeJson -Encoding UTF8
+# UTF-8 without BOM (see Write-AgentConfig): a BOM makes the agent's
+# JSON.parse fail on startup, so the service would never become healthy.
+$runtimePath = Join-Path $DataDir "agent.config.json"
+[System.IO.File]::WriteAllText($runtimePath, $runtimeJson, (New-Object System.Text.UTF8Encoding($false)))
 
 if (-not $SkipServiceInstall) {
   Write-Host "Installing Windows Service ($serviceName)..."
@@ -261,4 +276,7 @@ Write-Host "=== Installer completed successfully ==="
 Write-Host "Service: $serviceName"
 Write-Host "Local IPC: http://127.0.0.1:$LocalPort/health"
 Write-Host "DataDir: $DataDir"
-Write-Host "Next: enroll with a token, then attach the EA (inputs: AgentBaseUrl, LocalToken, BotKey, TerminalKey, MagicNumber)."
+# The runtime config above generated a NEW local token (the one enroll
+# printed belongs to the pre-rewrite config). Print the effective one.
+Write-Host "Local token (paste into the EA inputs): $localToken"
+Write-Host "Next: attach the EA (inputs: AgentBaseUrl=http://127.0.0.1:$LocalPort, LocalToken=<token above>, BotKey, TerminalKey, MagicNumber)."

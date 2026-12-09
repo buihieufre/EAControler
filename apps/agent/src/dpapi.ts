@@ -1,18 +1,26 @@
 import { spawn } from "node:child_process";
 
+// Machine-scope DPAPI (ProtectedData + LocalMachine), NOT CurrentUser:
+// enrollment runs as the interactive Administrator, but the agent runs as a
+// Windows service under LocalSystem, which cannot decrypt blobs protected
+// for another user's profile. Machine scope still binds the secret to this
+// VPS while allowing any local service account to unprotect it.
 const PROTECT_SCRIPT = [
   "$ErrorActionPreference='Stop'",
+  "Add-Type -AssemblyName System.Security",
   "$plain=[Console]::In.ReadToEnd()",
-  "$secure=ConvertTo-SecureString -String $plain -AsPlainText -Force",
-  "ConvertFrom-SecureString -SecureString $secure",
+  "$bytes=[Text.Encoding]::UTF8.GetBytes($plain)",
+  "$prot=[System.Security.Cryptography.ProtectedData]::Protect($bytes,$null,[System.Security.Cryptography.DataProtectionScope]::LocalMachine)",
+  "[Convert]::ToBase64String($prot)",
 ].join("; ");
 
 const UNPROTECT_SCRIPT = [
   "$ErrorActionPreference='Stop'",
+  "Add-Type -AssemblyName System.Security",
   "$cipher=[Console]::In.ReadToEnd().Trim()",
-  "$secure=ConvertTo-SecureString -String $cipher",
-  "$bstr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)",
-  "try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }",
+  "$raw=[Convert]::FromBase64String($cipher)",
+  "$bytes=[System.Security.Cryptography.ProtectedData]::Unprotect($raw,$null,[System.Security.Cryptography.DataProtectionScope]::LocalMachine)",
+  "[Text.Encoding]::UTF8.GetString($bytes)",
 ].join("; ");
 
 function assertWindows(): void {
@@ -66,9 +74,9 @@ async function runPowerShell(script: string, input: string): Promise<string> {
 }
 
 /**
- * Encrypts a secret with Windows DPAPI under the current user profile.
- * The enrollment command must be run under the same account that runs the
- * Windows service (see docs/AGENT.md).
+ * Encrypts a secret with Windows DPAPI at machine scope, so the Windows
+ * service (LocalSystem) can unprotect a token that enrollment (running as
+ * the interactive Administrator) protected.
  */
 export async function protectSecret(plaintext: string): Promise<string> {
   assertWindows();

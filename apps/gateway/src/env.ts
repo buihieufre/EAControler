@@ -8,3 +8,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../.env") });
 // Fall back to a .env in the current working directory without overriding.
 config();
+
+// Managed hosts (Render, Fly.io, ...) inject PORT and expect the service to
+// bind it directly. Prefer it over the static GATEWAY_PORT default.
+if (process.env.PORT) {
+  process.env.GATEWAY_PORT = process.env.PORT;
+}
