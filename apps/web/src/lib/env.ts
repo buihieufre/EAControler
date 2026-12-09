@@ -1,4 +1,4 @@
-import { parseEnv, webEnvSchema, type WebEnv } from "@mt5/config";
+import { parseEnv, stripSurroundingQuotes, webEnvSchema, type WebEnv } from "@mt5/config";
 
 let cached: WebEnv | null = null;
 
@@ -12,5 +12,6 @@ export function isProduction(): boolean {
 }
 
 export function getGatewayPublicUrl(): string {
-  return process.env.NEXT_PUBLIC_GATEWAY_URL ?? "http://localhost:4001";
+  const raw = process.env.NEXT_PUBLIC_GATEWAY_URL;
+  return raw ? stripSurroundingQuotes(raw) : "http://localhost:4001";
 }

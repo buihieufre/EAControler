@@ -67,8 +67,31 @@ export function formatEnvError(error: z.ZodError): string {
   return error.issues.map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`).join("\n");
 }
 
+/**
+ * Strips one pair of surrounding quotes (and outer whitespace) from a value.
+ * Hosting dashboards (Render etc.) do NOT interpret quotes the way dotenv
+ * does for .env files: pasting `KEY="value"` there stores the quotes as part
+ * of the value, which silently breaks URL/enum parsing and Prisma's
+ * DATABASE_URL handling. Normalizing here makes both paste styles work.
+ */
+export function stripSurroundingQuotes(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length >= 2) {
+    const first = trimmed[0];
+    const last = trimmed[trimmed.length - 1];
+    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+      return trimmed.slice(1, -1).trim();
+    }
+  }
+  return trimmed;
+}
+
 export function parseEnv<T extends z.ZodTypeAny>(schema: T, source: NodeJS.ProcessEnv = process.env): z.infer<T> {
-  const result = schema.safeParse(source);
+  const normalized: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(source)) {
+    normalized[key] = typeof value === "string" ? stripSurroundingQuotes(value) : value;
+  }
+  const result = schema.safeParse(normalized);
   if (!result.success) {
     throw new Error(`Invalid environment configuration:\n${formatEnvError(result.error)}`);
   }
