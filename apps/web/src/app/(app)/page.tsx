@@ -109,6 +109,9 @@ export default function DashboardPage() {
           hint={
             <span className={plClass(daily)}>
               Today {formatMoney(daily, "USD", { signed: true })}
+              {data.accounts.currencies.length > 1
+                ? ` · ${data.accounts.currencies.join(" + ")} → USD`
+                : null}
             </span>
           }
           icon={Wallet}

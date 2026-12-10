@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { AuthContext } from "@/lib/auth";
 import { getAccessScope } from "@/lib/scope";
 import { getTeamSettings } from "@/lib/settings";
-import { deriveVpsStatus, type HeartbeatThresholds } from "@mt5/shared-types";
+import { deriveVpsStatus, isBotHeartbeatStale, type HeartbeatThresholds } from "@mt5/shared-types";
 import { iso, num } from "@/lib/serialize";
 
 function startOfUtcDay(now = new Date()): Date {
@@ -11,6 +11,16 @@ function startOfUtcDay(now = new Date()): Date {
 
 function daysAgo(days: number): Date {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+}
+
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+// Cent accounts (USC) store amounts in cents; fleet totals are reported in
+// USD. Other currencies have no FX feed here and pass through unchanged.
+function toUsd(amount: number, currency: string): number {
+  return currency === "USC" ? amount / 100 : amount;
 }
 
 export async function getDashboard(ctx: AuthContext) {
@@ -26,7 +36,7 @@ export async function getDashboard(ctx: AuthContext) {
     id: { in: scope.accountIds },
   };
 
-  const [vpsRows, terminalRows, accountAggregate, botGroups, todayTrades, chartTrades, recentTrades, recentEvents] =
+  const [vpsRows, terminalRows, accountRows, botRows, todayTrades, chartTrades, recentTrades, recentEvents] =
     await Promise.all([
       prisma.vps.findMany({
         where: { teamId: ctx.team.id, deletedAt: null, id: { in: scope.vpsIds } },
@@ -36,10 +46,10 @@ export async function getDashboard(ctx: AuthContext) {
         where: { teamId: ctx.team.id, id: { in: scope.terminalIds } },
         select: { id: true, status: true, lastSeenAt: true },
       }),
-      prisma.tradingAccount.aggregate({
+      prisma.tradingAccount.findMany({
         where: accountWhere,
-        _count: true,
-        _sum: {
+        select: {
+          currency: true,
           balance: true,
           equity: true,
           floatingPl: true,
@@ -47,23 +57,30 @@ export async function getDashboard(ctx: AuthContext) {
           freeMargin: true,
         },
       }),
-      prisma.bot.groupBy({
-        by: ["actualState"],
+      prisma.bot.findMany({
         where: {
           teamId: ctx.team.id,
           accountId: { in: scope.accountIds },
           deletedAt: null,
           isArchived: false,
         },
-        _count: true,
+        select: {
+          actualState: true,
+          instances: { select: { lastHeartbeatAt: true } },
+        },
       }),
-      prisma.trade.aggregate({
+      prisma.trade.findMany({
         where: {
           teamId: ctx.team.id,
           accountId: { in: scope.accountIds },
           closedAt: { gte: startOfUtcDay() },
         },
-        _sum: { profit: true, commission: true, swap: true },
+        select: {
+          profit: true,
+          commission: true,
+          swap: true,
+          account: { select: { currency: true } },
+        },
       }),
       prisma.trade.findMany({
         where: {
@@ -71,7 +88,13 @@ export async function getDashboard(ctx: AuthContext) {
           accountId: { in: scope.accountIds },
           closedAt: { gte: daysAgo(14) },
         },
-        select: { closedAt: true, profit: true, commission: true, swap: true },
+        select: {
+          closedAt: true,
+          profit: true,
+          commission: true,
+          swap: true,
+          account: { select: { currency: true } },
+        },
         orderBy: { closedAt: "asc" },
         take: 50_000,
       }),
@@ -116,32 +139,45 @@ export async function getDashboard(ctx: AuthContext) {
     offline: 0,
     closing: 0,
   };
-  for (const group of botGroups) {
-    botCounts.total += group._count;
-    switch (group.actualState) {
+  for (const bot of botRows) {
+    botCounts.total += 1;
+    // Same display rule as the bot pages: a stale heartbeat means OFFLINE,
+    // whatever state the sweep last stored.
+    const lastHeartbeatAt = bot.instances.reduce<Date | null>((latest, instance) => {
+      if (!instance.lastHeartbeatAt) return latest;
+      return !latest || instance.lastHeartbeatAt > latest ? instance.lastHeartbeatAt : latest;
+    }, null);
+    const state = isBotHeartbeatStale(lastHeartbeatAt) ? "OFFLINE" : bot.actualState;
+    switch (state) {
       case "RUNNING":
-        botCounts.running += group._count;
+        botCounts.running += 1;
         break;
       case "PAUSED":
-        botCounts.paused += group._count;
+        botCounts.paused += 1;
         break;
       case "STOPPED":
-        botCounts.stopped += group._count;
+        botCounts.stopped += 1;
         break;
       case "ERROR":
-        botCounts.error += group._count;
+        botCounts.error += 1;
         break;
       case "OFFLINE":
-        botCounts.offline += group._count;
+        botCounts.offline += 1;
         break;
       case "CLOSING":
-        botCounts.closing += group._count;
+        botCounts.closing += 1;
         break;
     }
   }
 
-  const dailyPl =
-    num(todayTrades._sum.profit) + num(todayTrades._sum.commission) + num(todayTrades._sum.swap);
+  const dailyPl = round2(
+    todayTrades.reduce(
+      (sum, trade) =>
+        sum +
+        toUsd(num(trade.profit) + num(trade.commission) + num(trade.swap), trade.account.currency),
+      0,
+    ),
+  );
 
   const chartMap = new Map<string, number>();
   for (let index = 13; index >= 0; index -= 1) {
@@ -154,8 +190,29 @@ export async function getDashboard(ctx: AuthContext) {
     if (!chartMap.has(key)) continue;
     chartMap.set(
       key,
-      (chartMap.get(key) ?? 0) + num(trade.profit) + num(trade.commission) + num(trade.swap),
+      (chartMap.get(key) ?? 0) +
+        toUsd(num(trade.profit) + num(trade.commission) + num(trade.swap), trade.account.currency),
     );
+  }
+
+  const accountTotals = { balance: 0, equity: 0, floatingPl: 0, margin: 0, freeMargin: 0 };
+  const byCurrency = new Map<
+    string,
+    { currency: string; balance: number; equity: number; floatingPl: number }
+  >();
+  for (const account of accountRows) {
+    accountTotals.balance += toUsd(num(account.balance), account.currency);
+    accountTotals.equity += toUsd(num(account.equity), account.currency);
+    accountTotals.floatingPl += toUsd(num(account.floatingPl), account.currency);
+    accountTotals.margin += toUsd(num(account.margin), account.currency);
+    accountTotals.freeMargin += toUsd(num(account.freeMargin), account.currency);
+    const row =
+      byCurrency.get(account.currency) ??
+      { currency: account.currency, balance: 0, equity: 0, floatingPl: 0 };
+    row.balance += num(account.balance);
+    row.equity += num(account.equity);
+    row.floatingPl += num(account.floatingPl);
+    byCurrency.set(account.currency, row);
   }
 
   return {
@@ -167,19 +224,30 @@ export async function getDashboard(ctx: AuthContext) {
     },
     terminals: {
       total: terminalRows.length,
-      online: terminalRows.filter((terminal) => terminal.status === "ONLINE").length,
+      online: terminalRows.filter(
+        (terminal) =>
+          terminal.lastSeenAt !== null &&
+          (Date.now() - terminal.lastSeenAt.getTime()) / 1000 <= thresholds.onlineSeconds,
+      ).length,
     },
     accounts: {
-      total: accountAggregate._count,
-      balance: num(accountAggregate._sum.balance),
-      equity: num(accountAggregate._sum.equity),
-      floatingPl: num(accountAggregate._sum.floatingPl),
-      margin: num(accountAggregate._sum.margin),
-      freeMargin: num(accountAggregate._sum.freeMargin),
+      total: accountRows.length,
+      balance: round2(accountTotals.balance),
+      equity: round2(accountTotals.equity),
+      floatingPl: round2(accountTotals.floatingPl),
+      margin: round2(accountTotals.margin),
+      freeMargin: round2(accountTotals.freeMargin),
       dailyPl,
+      currencies: Array.from(byCurrency.keys()),
+      byCurrency: Array.from(byCurrency.values()).map((row) => ({
+        currency: row.currency,
+        balance: round2(row.balance),
+        equity: round2(row.equity),
+        floatingPl: round2(row.floatingPl),
+      })),
     },
     bots: botCounts,
-    chart: Array.from(chartMap.entries()).map(([date, profit]) => ({ date, profit })),
+    chart: Array.from(chartMap.entries()).map(([date, profit]) => ({ date, profit: round2(profit) })),
     recentTrades: recentTrades.map((trade) => ({
       id: trade.id,
       ticket: trade.ticket,

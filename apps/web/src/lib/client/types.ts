@@ -24,6 +24,8 @@ export interface DashboardData {
     margin: number;
     freeMargin: number;
     dailyPl: number;
+    currencies: string[];
+    byCurrency: Array<{ currency: string; balance: number; equity: number; floatingPl: number }>;
   };
   bots: {
     total: number;
