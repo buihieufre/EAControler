@@ -37,7 +37,7 @@ import type {
   SocketData,
 } from "./types.js";
 
-const OUTBOX_POLL_MS = 500;
+const OUTBOX_POLL_MS = 200;
 const RATE_WINDOW_MS = 10_000;
 const RATE_MAX_EVENTS = 500;
 const BROWSER_LIVENESS_MS = 60_000;

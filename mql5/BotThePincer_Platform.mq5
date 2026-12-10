@@ -109,7 +109,7 @@ string gEaInstanceId = "";
 bool   gRegistered = false;
 datetime gLastRegisterAttempt = 0;
 datetime gLastHeartbeat = 0;
-datetime gLastCommandPoll = 0;
+ulong    gLastCommandPollMs = 0;
 datetime gLastResultFlush = 0;
 bool     gPlatformEngineKick = false;
 // Desired/mode set by a locally executed command whose result the server has
@@ -1196,20 +1196,21 @@ void Heartbeat()
 }
 
 // Fast command poll: independent of the heavy heartbeat snapshot and of the
-// chart timeframe/ticks. The agent already exposes this endpoint; the EA just
-// never called it, so commands only moved on the 3s heartbeat. Polling every
-// second (timer-driven) makes FORCE_STOP/START land within ~1s, and executing
-// START also kicks the engine immediately (see OnTimer/OnTick).
+// chart timeframe/ticks. Click on web = sent; sent = executed here in the
+// same response cycle. Millisecond throttle (GetTickCount64) because
+// TimeCurrent() only has 1s resolution. 500ms cadence keeps worst-case pickup
+// latency at ~0.5s while a localhost poll costs only a few ms.
 void PollCommands()
 {
    if(!PlatformEnabled || MQLInfoInteger(MQL_TESTER) || !gRegistered) return;
-   if(gLastCommandPoll != 0 && (TimeCurrent() - gLastCommandPoll) < 1) return;
-   gLastCommandPoll = TimeCurrent();
+   ulong nowMs = GetTickCount64();
+   if(gLastCommandPollMs != 0 && (nowMs - gLastCommandPollMs) < 500) return;
+   gLastCommandPollMs = nowMs;
    string response = "";
    int status = 0;
    // POST (same proven transport as heartbeat/result) with a tiny body.
    string body = StringFormat("{\"eaInstanceId\":\"%s\"}", JsonEscape(gEaInstanceId));
-   if(!LocalPost("/v1/ea/poll", body, response, status, 2000))
+   if(!LocalPost("/v1/ea/poll", body, response, status, 1000))
    {
       if(status == 409)
       {
@@ -1307,7 +1308,7 @@ void PlatformTimerTick()
          Register();
       return;
    }
-   // Commands first (1s cadence): a FORCE_STOP must not wait for the full
+   // Commands first (500ms cadence): a FORCE_STOP must not wait for the full
    // heartbeat snapshot, and a START must execute before the next heartbeat
    // snapshot is taken. The timer is timeframe-independent by construction.
    PollCommands();
