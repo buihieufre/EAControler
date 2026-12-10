@@ -21,6 +21,9 @@ Agent ──HTTP(loopback)──▶ MQL5 EA (local MT5 terminal)
 ## 3. Web deployment
 
 - Build: `pnpm --filter @mt5/web build` (Next.js standalone output configured).
+  The build runs `prisma generate` first, and the root `postinstall` also does,
+  so a cached `node_modules` can never leave a stale Prisma client.
+- Deploy: `prisma migrate deploy` must run before/with the new release.
 - Env: all vars from `.env.example`, with production values
   (`COOKIE_SECURE=true`, real `AUTH_SECRET`, `REALTIME_JWT_SECRET`,
   `INTERNAL_API_SECRET`).
