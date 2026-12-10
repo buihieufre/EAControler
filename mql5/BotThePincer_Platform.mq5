@@ -2146,6 +2146,33 @@ ulong GetLatestDealTicket(const datetime tc)
    return maxTk;
   }
 
+//--- Persist the deployed grid (anchor+step) in terminal global variables so
+//--- an EA reattach/restart recovers the EXACT grid instead of estimating it
+//--- from fills (TryRecoverExistingCycle). Platform addition; the strategy's
+//--- own deploy/rearm logic below is unchanged from BotThePincer.
+string GridMarkerName(const string kind)
+  {
+   string sym = _Symbol;
+   StringReplace(sym, ".", "_");
+   string name = "PBR_G" + kind + "_" + IntegerToString(InpMagic) + "_" + sym;
+   if(StringLen(name) > 63) name = StringSubstr(name, 0, 63);
+   return name;
+  }
+
+void StoreGridMarker()
+  {
+   GlobalVariableSet(GridMarkerName("A"), g_anchorPrice);
+   GlobalVariableSet(GridMarkerName("S"), g_stepPrice);
+   GlobalVariablesFlush();
+  }
+
+void ClearGridMarker()
+  {
+   GlobalVariableDel(GridMarkerName("A"));
+   GlobalVariableDel(GridMarkerName("S"));
+   GlobalVariablesFlush();
+  }
+
 void StartNewCycle(const datetime tc)
   {
    RefreshSymbolInfo();
@@ -2186,10 +2213,14 @@ void StartNewCycle(const datetime tc)
    g_cycleRealized        = 0.0;
    g_cyclePeakPnl         = 0.0;
 
+   StoreGridMarker();
    bool emptyFlags[MAX_PINCER_LEVELS];
    ArrayInitialize(emptyFlags, false);
    DeployOrRearmSlots(tc, true, emptyFlags, emptyFlags, emptyFlags, emptyFlags);
    g_cycleDeployed = true;
+   Print("Pincer cycle #", g_cycleId, " deployed: anchor=", DoubleToString(g_anchorPrice, g_digits),
+         " step=", DoubleToString(g_stepPrice, g_digits), " levels=", g_levels,
+         " buy0=", DoubleToString(g_buyPrices[0], g_digits), " sell0=", DoubleToString(g_sellPrices[0], g_digits));
   }
 
 bool TryRecoverExistingCycle(const datetime tc)
@@ -2241,24 +2272,36 @@ bool TryRecoverExistingCycle(const datetime tc)
       if(tk == 0) continue;
       if(OrderGetString(ORDER_SYMBOL) != _Symbol || OrderGetInteger(ORDER_MAGIC) != InpMagic) continue;
       pendTotal++;
-      if(posTotal == 0)
+      bool isBuy = false; int slot = -1;
+      if(ParseSlotComment(OrderGetString(ORDER_COMMENT), isBuy, slot))
         {
-         bool isBuy = false; int slot = -1;
-         if(ParseSlotComment(OrderGetString(ORDER_COMMENT), isBuy, slot))
-           {
-            double px = OrderGetDouble(ORDER_PRICE_OPEN);
-            double estAnchor = isBuy ? (px - (slot + 1) * estStep) : (px + (slot + 1) * estStep);
-            sumPx += estAnchor;
-            cnt++;
-           }
+         double px = OrderGetDouble(ORDER_PRICE_OPEN);
+         double estAnchor = isBuy ? (px - (slot + 1) * estStep) : (px + (slot + 1) * estStep);
+         sumPx += estAnchor;
+         cnt++;
         }
      }
    if(posTotal == 0 && pendTotal == 0) return false;
 
    double refPx = (cnt > 0) ? (sumPx / cnt) : bid;
    g_levels      = MathMax(1, MathMin(MAX_PINCER_LEVELS, InpLevelsPerSide));
-   g_anchorPrice = NormalizePrice(refPx);
-   g_stepPrice   = CalcStepPrice(g_anchorPrice);
+   // Prefer the exact grid persisted at deploy time; estimation from fills is
+   // only a fallback (e.g. orders placed by the standalone original EA).
+   if(GlobalVariableCheck(GridMarkerName("A")) && GlobalVariableCheck(GridMarkerName("S")))
+     {
+      g_anchorPrice = NormalizePrice(GlobalVariableGet(GridMarkerName("A")));
+      g_stepPrice   = GlobalVariableGet(GridMarkerName("S"));
+      Print("Pincer cycle recovered from stored grid: anchor=", DoubleToString(g_anchorPrice, g_digits),
+            " step=", DoubleToString(g_stepPrice, g_digits), " levels=", g_levels);
+     }
+   else
+     {
+      g_anchorPrice = NormalizePrice(refPx);
+      g_stepPrice   = CalcStepPrice(g_anchorPrice);
+      Print("Pincer cycle recovered by estimation: anchor=", DoubleToString(g_anchorPrice, g_digits),
+            " step=", DoubleToString(g_stepPrice, g_digits), " levels=", g_levels,
+            " (no stored grid marker)");
+     }
    for(int i = 0; i < g_levels; i++)
      {
       g_buyPrices[i]  = NormalizePrice(g_anchorPrice + (i + 1) * g_stepPrice);
@@ -2580,6 +2623,7 @@ void ProcessEngineBody()
         }
       g_closingCycle  = false;
       g_cycleActive   = false;
+      ClearGridMarker();
       g_cycleRealized = 0.0;
       g_cyclePeakPnl  = 0.0;
       ResetT2ExitState();
@@ -2593,6 +2637,7 @@ void ProcessEngineBody()
      {
       g_cycleActive  = false;
       g_closingCycle = false;
+      ClearGridMarker();
       gState         = STATE_STOPPED;
      }
 
