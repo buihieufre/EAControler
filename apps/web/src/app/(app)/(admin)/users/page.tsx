@@ -29,7 +29,8 @@ export default function UsersPage() {
 
   const query = useQuery<UserItem[]>({
     queryKey: ["users"],
-    queryFn: () => apiGet("/users"),
+    // GET /users returns the standard list envelope { items: [...] }.
+    queryFn: async () => (await apiGet<{ items: UserItem[] }>("/users")).items,
   });
 
   async function setActive(user: UserItem, isActive: boolean) {
