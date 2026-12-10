@@ -826,10 +826,15 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
    if(commandType == "START" || commandType == "RESUME")
    {
       SetHalfManualDone(false);
+      // Keep desired in sync: ProcessEngineBody flips a flat bot to STOPPED
+      // whenever desired is STOPPED, which would undo START before the first
+      // cycle is ever deployed.
+      gDesiredState = STATE_RUNNING;
       gState = STATE_RUNNING;
    }
    else if(commandType == "PAUSE")
    {
+      gDesiredState = STATE_PAUSED;
       gState = STATE_PAUSED;
    }
    else if(commandType == "STOP")
@@ -1114,6 +1119,10 @@ void Heartbeat()
 
    ApplyConfigFromResponse(response, false);
    ReconcileTradingMode(response);
+   // DB desired only advances after a COMPLETED command, so reconciling it
+   // every heartbeat is self-healing (restart, missed ack) and keeps the
+   // flat-stop check in ProcessEngineBody from undoing a confirmed START.
+   ReconcileDesiredState(response);
    ProcessCommands(response);
 }
 
