@@ -495,6 +495,7 @@ async function handleBotRegister(
       desiredState: bot.desiredState,
       configVersion: bot.runtimeConfigVersion,
       runtimeConfig,
+      tradingMode: bot.tradingMode,
       botId: bot.id,
     },
     notifications: [
@@ -538,6 +539,7 @@ async function handleBotStatus(
           accountId: true,
           runtimeConfigVersion: true,
           desiredState: true,
+          tradingMode: true,
         },
       },
     },
@@ -588,6 +590,7 @@ async function handleBotStatus(
       desiredState: instance.bot.desiredState,
       configVersion: instance.bot.runtimeConfigVersion,
       runtimeConfig,
+      tradingMode: instance.bot.tradingMode,
     },
     notifications: [
       {
@@ -864,7 +867,7 @@ async function handleCommandResult(
         ? "RUNNING"
         : command.type === "PAUSE"
           ? "PAUSED"
-          : command.type === "STOP"
+          : command.type === "STOP" || command.type === "FORCE_STOP"
             ? "STOPPED"
             : null;
     if (desired) {
@@ -872,6 +875,16 @@ async function handleCommandResult(
         where: { id: command.botId },
         data: { desiredState: desired },
       });
+    }
+    if (command.type === "SET_MODE") {
+      const commandPayload = isRecord(command.payload) ? command.payload : {};
+      const mode = commandPayload.mode;
+      if (mode === "AUTO" || mode === "HALF_MANUAL") {
+        await tx.bot.update({
+          where: { id: command.botId },
+          data: { tradingMode: mode },
+        });
+      }
     }
     if (command.type === "UPDATE_CONFIG" && command.botInstanceId) {
       const commandPayload = isRecord(command.payload) ? command.payload : {};

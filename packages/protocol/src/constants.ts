@@ -75,11 +75,18 @@ export const COMMAND_TYPES = [
   "PAUSE",
   "RESUME",
   "STOP",
+  "FORCE_STOP",
   "UPDATE_CONFIG",
   "CLOSE_POSITIONS",
   "CLOSE_PENDING_ORDERS",
   "CLOSE_ALL",
+  "CLOSE_PROFITABLE",
+  "CLOSE_LOSING",
+  "SET_MODE",
 ] as const;
+
+export const TRADING_MODES = ["AUTO", "HALF_MANUAL"] as const;
+export type TradingMode = (typeof TRADING_MODES)[number];
 
 export const CLOSE_SCOPES = ["POSITIONS", "PENDING", "BOTH"] as const;
 

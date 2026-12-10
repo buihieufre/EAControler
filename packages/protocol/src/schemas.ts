@@ -7,7 +7,9 @@ import {
   COMMAND_TYPES,
   CLOSE_SCOPES,
   PROTOCOL_VERSION,
+  TRADING_MODES,
   type AgentEventType,
+  type TradingMode,
 } from "./constants.js";
 
 // ─────────────────────────── Primitive payloads ───────────────────────────
@@ -355,6 +357,7 @@ export interface AgentAck {
   desiredState?: "RUNNING" | "PAUSED" | "STOPPED";
   configVersion?: number;
   runtimeConfig?: RuntimeConfig | null;
+  tradingMode?: TradingMode;
   botId?: string;
   duplicate?: boolean;
 }
@@ -408,6 +411,7 @@ export const eaPollResponseSchema = z
     desiredState: z.enum(["RUNNING", "PAUSED", "STOPPED"]),
     configVersion: z.number().int().min(0),
     runtimeConfig: runtimeConfigSchema.nullable(),
+    tradingMode: z.enum(TRADING_MODES).default("AUTO"),
     commands: z.array(commandMessageSchema).max(20),
   })
   .strict();
@@ -438,13 +442,18 @@ export function validateCommandPayload(
     case "PAUSE":
     case "RESUME":
     case "STOP":
+    case "FORCE_STOP":
       return {};
     case "CLOSE_POSITIONS":
+    case "CLOSE_PROFITABLE":
+    case "CLOSE_LOSING":
       return closeCommandPayloadSchema.parse({ ...payload, scope: "POSITIONS" });
     case "CLOSE_PENDING_ORDERS":
       return closeCommandPayloadSchema.parse({ ...payload, scope: "PENDING" });
     case "CLOSE_ALL":
       return closeCommandPayloadSchema.parse(payload);
+    case "SET_MODE":
+      return { mode: z.enum(TRADING_MODES).parse(payload.mode) };
     case "UPDATE_CONFIG":
       return { configVersion: z.number().int().min(1).parse(payload.configVersion), config: runtimeConfigSchema.parse(payload.config) };
     default: {

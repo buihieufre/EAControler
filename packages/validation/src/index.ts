@@ -114,13 +114,19 @@ export const createCommandSchema = z
       "PAUSE",
       "RESUME",
       "STOP",
+      "FORCE_STOP",
       "UPDATE_CONFIG",
       "CLOSE_POSITIONS",
       "CLOSE_PENDING_ORDERS",
       "CLOSE_ALL",
+      "CLOSE_PROFITABLE",
+      "CLOSE_LOSING",
+      "SET_MODE",
     ]),
     /** Required for CLOSE_ALL; for other close types the server forces the scope. */
     closeScope: closeScope.optional(),
+    /** Required for SET_MODE. */
+    mode: z.enum(["AUTO", "HALF_MANUAL"]).optional(),
     idempotencyKey: z.string().min(8).max(128).optional(),
   })
   .superRefine((value, ctx) => {
@@ -129,6 +135,20 @@ export const createCommandSchema = z
         code: z.ZodIssueCode.custom,
         path: ["closeScope"],
         message: "closeScope is required for CLOSE_ALL (POSITIONS, PENDING or BOTH)",
+      });
+    }
+    if (value.type === "SET_MODE" && !value.mode) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["mode"],
+        message: "mode is required for SET_MODE (AUTO or HALF_MANUAL)",
+      });
+    }
+    if (value.type !== "SET_MODE" && value.mode) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["mode"],
+        message: "mode is only valid for SET_MODE",
       });
     }
     if (!value.type.startsWith("CLOSE") && value.closeScope) {

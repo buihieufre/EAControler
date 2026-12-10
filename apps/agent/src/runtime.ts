@@ -8,6 +8,7 @@ import type { AgentAck } from "@mt5/protocol";
 import { logger } from "./logger.js";
 
 export type DesiredState = "RUNNING" | "PAUSED" | "STOPPED";
+export type TradingMode = "AUTO" | "HALF_MANUAL";
 
 export interface EaChannel {
   eaInstanceId: string;
@@ -23,6 +24,7 @@ export interface EaChannel {
   desiredState: DesiredState;
   configVersion: number;
   runtimeConfig: RuntimeConfig | null;
+  tradingMode: TradingMode;
   lastSeenAt: number;
   heartbeatCount: number;
   pending: CommandMessage[];
@@ -87,6 +89,7 @@ export function registerChannel(registration: EaRegistration, ack: AgentAck): Ea
     state: "STOPPED",
     desiredState: ack.desiredState ?? "STOPPED",
     configVersion: ack.configVersion ?? 0,
+    tradingMode: ack.tradingMode ?? "AUTO",
     runtimeConfig: ack.runtimeConfig ?? null,
     lastSeenAt: Date.now(),
     heartbeatCount: 0,
@@ -117,6 +120,7 @@ export function applyAck(channel: EaChannel, ack: AgentAck | null): void {
   if (ack.desiredState) channel.desiredState = ack.desiredState;
   if (typeof ack.configVersion === "number") channel.configVersion = ack.configVersion;
   if (ack.runtimeConfig !== undefined) channel.runtimeConfig = ack.runtimeConfig;
+  if (ack.tradingMode) channel.tradingMode = ack.tradingMode;
 }
 
 export function touchHeartbeat(

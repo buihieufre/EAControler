@@ -121,6 +121,7 @@ export default function BotDetailPage() {
               botId={bot.id}
               botName={bot.name}
               state={bot.actualState}
+              tradingMode={bot.tradingMode}
               capabilities={bot.capabilities}
             />
           </>

@@ -121,6 +121,7 @@ export function startLocalServer(deps: LocalServerDeps): Promise<Server> {
       desiredState: channel.desiredState,
       configVersion: channel.configVersion,
       runtimeConfig: channel.runtimeConfig,
+      tradingMode: channel.tradingMode,
       commands: takeAndAcknowledge(eaInstanceId),
     });
   }
@@ -182,6 +183,7 @@ export function startLocalServer(deps: LocalServerDeps): Promise<Server> {
         desiredState: channel.desiredState,
         configVersion: channel.configVersion,
         runtimeConfig: channel.runtimeConfig,
+        tradingMode: channel.tradingMode,
         commands: takeAndAcknowledge(registration.eaInstanceId),
       });
     }),

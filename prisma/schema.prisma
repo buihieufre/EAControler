@@ -66,15 +66,24 @@ enum BotActualState {
   OFFLINE
 }
 
+enum TradingMode {
+  AUTO
+  HALF_MANUAL
+}
+
 enum CommandType {
   START
   PAUSE
   RESUME
   STOP
+  FORCE_STOP
   UPDATE_CONFIG
   CLOSE_POSITIONS
   CLOSE_PENDING_ORDERS
   CLOSE_ALL
+  CLOSE_PROFITABLE
+  CLOSE_LOSING
+  SET_MODE
 }
 
 enum CloseScope {
@@ -394,6 +403,7 @@ model Bot {
   botKey              String           @unique
   desiredState        BotDesiredState  @default(STOPPED)
   actualState         BotActualState   @default(OFFLINE)
+  tradingMode         TradingMode      @default(AUTO)
   runtimeConfigVersion Int             @default(0)
   createdById         String?
   isArchived          Boolean          @default(false)

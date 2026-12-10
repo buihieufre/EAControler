@@ -66,6 +66,15 @@ describe("createCommandSchema", () => {
   it("rejects a scope on lifecycle commands", () => {
     expect(() => createCommandSchema.parse({ type: "START", closeScope: "BOTH" })).toThrow();
   });
+
+  it("requires a valid mode for SET_MODE", () => {
+    expect(() => createCommandSchema.parse({ type: "SET_MODE" })).toThrow();
+    expect(() => createCommandSchema.parse({ type: "SET_MODE", mode: "MANUAL" })).toThrow();
+    expect(createCommandSchema.parse({ type: "SET_MODE", mode: "HALF_MANUAL" })).toMatchObject({
+      mode: "HALF_MANUAL",
+    });
+    expect(() => createCommandSchema.parse({ type: "STOP", mode: "AUTO" })).toThrow();
+  });
 });
 
 describe("createUserSchema", () => {

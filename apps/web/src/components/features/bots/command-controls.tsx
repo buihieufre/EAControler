@@ -2,7 +2,17 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Loader2, Pause, Play, Square, XCircle } from "lucide-react";
+import {
+  ChevronDown,
+  CircleStop,
+  Loader2,
+  Pause,
+  Play,
+  Square,
+  ToggleLeft,
+  ToggleRight,
+  XCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { BotState } from "@mt5/protocol";
 import type { Capability } from "@mt5/shared-types";
@@ -28,11 +38,43 @@ import { apiPost, errorMessage } from "@/lib/client/api";
 
 type CloseScope = "POSITIONS" | "PENDING" | "BOTH";
 
-const CLOSE_LABELS: Record<CloseScope, string> = {
-  POSITIONS: "Close open positions",
-  PENDING: "Delete pending orders",
-  BOTH: "Close positions and pending orders",
-};
+interface CloseAction {
+  type: "CLOSE_ALL" | "CLOSE_PROFITABLE" | "CLOSE_LOSING";
+  scope?: CloseScope;
+  label: string;
+  description: string;
+}
+
+const CLOSE_ACTIONS: CloseAction[] = [
+  {
+    type: "CLOSE_PROFITABLE",
+    label: "Close winning positions",
+    description: "Closes only positions currently in profit (magic and symbol of this bot).",
+  },
+  {
+    type: "CLOSE_LOSING",
+    label: "Close losing positions",
+    description: "Closes only positions currently at a loss (magic and symbol of this bot).",
+  },
+  {
+    type: "CLOSE_ALL",
+    scope: "POSITIONS",
+    label: "Close open positions",
+    description: "Closes every open position of this bot.",
+  },
+  {
+    type: "CLOSE_ALL",
+    scope: "PENDING",
+    label: "Delete pending orders",
+    description: "Deletes every pending order of this bot.",
+  },
+  {
+    type: "CLOSE_ALL",
+    scope: "BOTH",
+    label: "Close positions and pending orders",
+    description: "Closes every position and deletes every pending order of this bot.",
+  },
+];
 
 interface CommandResponse {
   command: { id: string; state: string };
@@ -43,20 +85,24 @@ export function CommandControls({
   botId,
   botName,
   state,
+  tradingMode,
   capabilities,
 }: {
   botId: string;
   botName: string;
   state: BotState;
+  tradingMode: "AUTO" | "HALF_MANUAL";
   capabilities: Capability[];
 }) {
   const queryClient = useQueryClient();
-  const [closeScope, setCloseScope] = useState<CloseScope | null>(null);
+  const [closeAction, setCloseAction] = useState<CloseAction | null>(null);
+  const [forceStop, setForceStop] = useState(false);
 
   const canStart = capabilities.includes("START");
   const canPause = capabilities.includes("PAUSE");
   const canStop = capabilities.includes("STOP");
   const canClose = capabilities.includes("CLOSE");
+  const canConfig = capabilities.includes("CONFIG");
   const busyState = state === "CLOSING";
 
   async function invalidate() {
@@ -69,10 +115,15 @@ export function CommandControls({
   }
 
   const mutation = useMutation({
-    mutationFn: (input: { type: string; closeScope?: CloseScope }) =>
+    mutationFn: (input: {
+      type: string;
+      closeScope?: CloseScope;
+      mode?: "AUTO" | "HALF_MANUAL";
+    }) =>
       apiPost<CommandResponse>(`/bots/${botId}/commands`, {
         type: input.type,
         ...(input.closeScope ? { closeScope: input.closeScope } : {}),
+        ...(input.mode ? { mode: input.mode } : {}),
         idempotencyKey:
           typeof crypto !== "undefined" && "randomUUID" in crypto
             ? crypto.randomUUID()
@@ -91,8 +142,8 @@ export function CommandControls({
     },
   });
 
-  function send(type: string, scope?: CloseScope) {
-    mutation.mutate({ type, closeScope: scope });
+  function send(type: string, scope?: CloseScope, mode?: "AUTO" | "HALF_MANUAL") {
+    mutation.mutate({ type, closeScope: scope, mode });
   }
 
   const primary = (() => {
@@ -124,6 +175,8 @@ export function CommandControls({
   })();
 
   const PrimaryIcon = primary.icon;
+  const ModeIcon = tradingMode === "AUTO" ? ToggleRight : ToggleLeft;
+  const nextMode = tradingMode === "AUTO" ? "HALF_MANUAL" : "AUTO";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -142,10 +195,44 @@ export function CommandControls({
         variant="outline"
         onClick={() => send("STOP")}
         disabled={!canStop || state === "STOPPED" || state === "OFFLINE" || busyState || mutation.isPending}
-        title={canStop ? undefined : "Requires STOP permission on this account"}
+        title={
+          canStop
+            ? "Graceful stop: no new cycles, the current cycle is allowed to finish"
+            : "Requires STOP permission on this account"
+        }
       >
         <Square />
         Stop
+      </Button>
+
+      <Button
+        size="sm"
+        variant="destructive"
+        onClick={() => setForceStop(true)}
+        disabled={!canStop || state === "OFFLINE" || busyState || mutation.isPending}
+        title={
+          canStop
+            ? "Force stop: closes every position and pending order immediately"
+            : "Requires STOP permission on this account"
+        }
+      >
+        <CircleStop />
+        Force stop
+      </Button>
+
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => send("SET_MODE", undefined, nextMode)}
+        disabled={!canConfig || mutation.isPending}
+        title={
+          canConfig
+            ? "Auto: loop cycles. Half-manual: one cycle per Start, then stop."
+            : "Requires CONFIG permission on this account"
+        }
+      >
+        <ModeIcon />
+        Mode: {tradingMode === "AUTO" ? "Auto" : "Half-manual"}
       </Button>
 
       <DropdownMenu>
@@ -164,24 +251,25 @@ export function CommandControls({
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>Scoped to this bot</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {(Object.keys(CLOSE_LABELS) as CloseScope[]).map((scope) => (
-            <DropdownMenuItem key={scope} onSelect={() => setCloseScope(scope)}>
-              {CLOSE_LABELS[scope]}
+          {CLOSE_ACTIONS.map((action) => (
+            <DropdownMenuItem
+              key={`${action.type}-${action.scope ?? "ALL"}`}
+              onSelect={() => setCloseAction(action)}
+            >
+              {action.label}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog open={closeScope !== null} onOpenChange={(open) => !open && setCloseScope(null)}>
+      <AlertDialog open={closeAction !== null} onOpenChange={(open) => !open && setCloseAction(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {closeScope ? CLOSE_LABELS[closeScope] : "Close exposure"}?
-            </AlertDialogTitle>
+            <AlertDialogTitle>{closeAction?.label ?? "Close exposure"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This sends a scoped close command for <strong>{botName}</strong>. The command is only
-              marked complete after the EA reports zero remaining positions and orders in scope.
-              If anything remains, the command fails with the remaining counts.
+              {closeAction?.description} This sends a command for <strong>{botName}</strong>. The
+              command is only marked complete after the EA reports zero remaining positions in
+              scope. If anything remains, the command fails with the remaining counts.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -190,11 +278,37 @@ export function CommandControls({
               variant="destructive"
               disabled={mutation.isPending}
               onClick={() => {
-                if (closeScope) send("CLOSE_ALL", closeScope);
-                setCloseScope(null);
+                if (closeAction) send(closeAction.type, closeAction.scope);
+                setCloseAction(null);
               }}
             >
               Send close command
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={forceStop} onOpenChange={setForceStop}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Force stop {botName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Every open position and pending order with this bot&apos;s magic and symbol is closed
+              immediately, then the bot stops. Nothing waits for the current cycle. This cannot be
+              undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              disabled={mutation.isPending}
+              onClick={() => {
+                send("FORCE_STOP");
+                setForceStop(false);
+              }}
+            >
+              Force stop and close all
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

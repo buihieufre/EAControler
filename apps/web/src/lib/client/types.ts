@@ -317,6 +317,7 @@ export interface BotDetail {
   magicNumber: number;
   botKey: string;
   desiredState: string;
+  tradingMode: "AUTO" | "HALF_MANUAL";
   actualState: BotState;
   storedActualState: string;
   runtimeConfigVersion: number;

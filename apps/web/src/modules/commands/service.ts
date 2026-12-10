@@ -149,12 +149,16 @@ export async function createBotCommand(
   if (input.type === "CLOSE_POSITIONS") scope = "POSITIONS";
   if (input.type === "CLOSE_PENDING_ORDERS") scope = "PENDING";
   if (input.type === "CLOSE_ALL") scope = input.closeScope ?? null;
+  const closeFilter =
+    input.type === "CLOSE_PROFITABLE" || input.type === "CLOSE_LOSING" ? "POSITIONS" : null;
 
   const payload = validateCommandPayload(
     input.type,
-    scope
-      ? { scope, symbol: bot.symbol, magicNumber: bot.magicNumber }
-      : {},
+    input.type === "SET_MODE"
+      ? { mode: input.mode }
+      : scope || closeFilter
+        ? { scope: scope ?? closeFilter, symbol: bot.symbol, magicNumber: bot.magicNumber }
+        : {},
   );
 
   const expiresAt = new Date(Date.now() + COMMAND_TTL_MS);

@@ -33,10 +33,14 @@ describe("capabilityForCommand", () => {
     expect(capabilityForCommand("RESUME")).toBe("START");
     expect(capabilityForCommand("PAUSE")).toBe("PAUSE");
     expect(capabilityForCommand("STOP")).toBe("STOP");
+    expect(capabilityForCommand("FORCE_STOP")).toBe("STOP");
     expect(capabilityForCommand("UPDATE_CONFIG")).toBe("CONFIG");
+    expect(capabilityForCommand("SET_MODE")).toBe("CONFIG");
     expect(capabilityForCommand("CLOSE_POSITIONS")).toBe("CLOSE");
     expect(capabilityForCommand("CLOSE_PENDING_ORDERS")).toBe("CLOSE");
     expect(capabilityForCommand("CLOSE_ALL")).toBe("CLOSE");
+    expect(capabilityForCommand("CLOSE_PROFITABLE")).toBe("CLOSE");
+    expect(capabilityForCommand("CLOSE_LOSING")).toBe("CLOSE");
   });
 });
 
