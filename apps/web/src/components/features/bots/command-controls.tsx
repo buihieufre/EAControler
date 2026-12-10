@@ -254,16 +254,27 @@ export function CommandControls({
 
   const PrimaryIcon = primary.icon;
 
-  const touchButtonClass = "min-h-11 flex-1 sm:min-h-8 sm:flex-none";
+  // Short label for the square phone tile (full label on desktop).
+  const primaryShortLabel =
+    primary.type === "START"
+      ? tradingMode === "HALF_MANUAL"
+        ? "1 cycle"
+        : "Start"
+      : primary.label;
+
+  // Phone: small square tile per function (icon over label, whole tile is the
+  // touch target). Desktop (sm+): classic inline buttons.
+  const tileClass =
+    "aspect-square h-auto flex-col gap-1 px-1 text-[11px] leading-tight sm:aspect-auto sm:h-8 sm:min-h-8 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm";
 
   return (
     <div
-      className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
+      className="grid w-full grid-cols-4 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center"
       aria-busy={mutation.isPending || modePending}
     >
       <Button
         size="sm"
-        className={touchButtonClass}
+        className={tileClass}
         onClick={() => send(primary.type)}
         disabled={!primary.allowed || isOffline || busyState || mutation.isPending}
         title={
@@ -276,8 +287,13 @@ export function CommandControls({
               : `Requires ${primary.capability} permission on this account`
         }
       >
-        {pendingType === primary.type ? <Loader2 className="animate-spin" /> : <PrimaryIcon />}
-        {primary.label}
+        {pendingType === primary.type ? (
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin sm:h-4 sm:w-4" />
+        ) : (
+          <PrimaryIcon className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
+        )}
+        <span className="sm:hidden">{primaryShortLabel}</span>
+        <span className="hidden sm:inline">{primary.label}</span>
       </Button>
 
       {/* No standalone Stop button by design: Pause is the halt-entries
@@ -289,13 +305,14 @@ export function CommandControls({
           <Button
             size="sm"
             variant="outline"
-            className={touchButtonClass}
+            className={tileClass}
             disabled={!canClose || isOffline || busyState || mutation.isPending}
             title={isOffline ? offlineTitle : canClose ? undefined : "Requires CLOSE permission on this account"}
           >
-            <XCircle />
-            Close exposure
-            <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+            <XCircle className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
+            <span className="sm:hidden">Close</span>
+            <span className="hidden sm:inline">Close exposure</span>
+            <ChevronDown className="hidden h-3.5 w-3.5 opacity-70 sm:inline" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -315,7 +332,7 @@ export function CommandControls({
       <Button
         size="sm"
         variant="destructive"
-        className={touchButtonClass}
+        className={tileClass}
         onClick={() => setForceStop(true)}
         disabled={!canStop || isOffline || busyState || mutation.isPending}
         title={
@@ -326,12 +343,16 @@ export function CommandControls({
               : "Requires STOP permission on this account"
         }
       >
-        {pendingType === "FORCE_STOP" ? <Loader2 className="animate-spin" /> : <CircleStop />}
+        {pendingType === "FORCE_STOP" ? (
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin sm:h-4 sm:w-4" />
+        ) : (
+          <CircleStop className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
+        )}
         Force stop
       </Button>
 
       <div
-        className="order-last flex min-h-11 basis-full items-center justify-between gap-2 rounded-md border border-border bg-muted/25 px-3 py-1.5 sm:basis-auto sm:border-0 sm:bg-transparent sm:p-0"
+        className="flex aspect-square flex-col items-center justify-center gap-1 rounded-md border border-border bg-muted/25 px-1 py-1.5 text-center sm:order-last sm:aspect-auto sm:min-h-11 sm:basis-auto sm:flex-row sm:justify-between sm:gap-2 sm:border-0 sm:bg-transparent sm:p-0 sm:text-left"
         title={
           isOffline
             ? offlineTitle
@@ -340,9 +361,22 @@ export function CommandControls({
               : "Requires CONFIG permission on this account"
         }
       >
+        {/* Mobile tile labels (desktop uses the side labels below). */}
+        <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:hidden">
+          Mode
+          {modePending ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+        </span>
         <span
           className={cn(
-            "text-xs font-medium",
+            "text-[11px] font-medium leading-tight sm:hidden",
+            displayMode === "HALF_MANUAL" ? "text-foreground" : "text-muted-foreground",
+          )}
+        >
+          {displayMode === "AUTO" ? "Auto" : "Half-manual"}
+        </span>
+        <span
+          className={cn(
+            "hidden text-xs font-medium sm:inline",
             displayMode === "HALF_MANUAL" ? "text-foreground" : "text-muted-foreground",
           )}
         >
@@ -350,7 +384,7 @@ export function CommandControls({
         </span>
         <span className="flex items-center gap-2">
           {modePending ? (
-            <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <span className="hidden items-center gap-1 text-[11px] text-muted-foreground sm:flex">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Confirming…
             </span>
@@ -364,7 +398,7 @@ export function CommandControls({
         </span>
         <span
           className={cn(
-            "text-xs font-medium",
+            "hidden text-xs font-medium sm:inline",
             displayMode === "AUTO" ? "text-foreground" : "text-muted-foreground",
           )}
         >
@@ -373,7 +407,7 @@ export function CommandControls({
       </div>
 
       {isOffline ? (
-        <p className="order-last basis-full text-xs text-amber-300">
+        <p className="col-span-full order-last text-xs text-amber-300 sm:basis-full">
           Bot offline — commands are locked until the EA sends a fresh heartbeat. The status
           shown is the last state the EA actually reported.
         </p>
