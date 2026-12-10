@@ -95,21 +95,27 @@ export function startLocalServer(deps: LocalServerDeps): Promise<Server> {
     next();
   });
 
-  function takeAndAcknowledge(eaInstanceId: string): CommandMessage[] {
+  async function takeAndAcknowledge(eaInstanceId: string): Promise<CommandMessage[]> {
     const commands = takeCommands(eaInstanceId);
-    for (const command of commands) {
-      void gateway.sendEvent(
-        makeEvent(config.agentId, "COMMAND_ACK", {
-          commandId: command.commandId,
-          phase: "EA",
-          receivedAt: new Date().toISOString(),
-        }),
-      );
-    }
+    // Confirm to the gateway that the EA is taking these commands (phase EA)
+    // BEFORE handing them over, so the web UI shows EXECUTING as soon as the
+    // EA starts working — ack first, execution right behind it.
+    await Promise.all(
+      commands.map((command) =>
+        gateway.sendEvent(
+          makeEvent(config.agentId, "COMMAND_ACK", {
+            commandId: command.commandId,
+            phase: "EA",
+            receivedAt: new Date().toISOString(),
+          }),
+          2_000,
+        ),
+      ),
+    );
     return commands;
   }
 
-  function sendPollPayload(response: Response, eaInstanceId: string): void {
+  async function sendPollPayload(response: Response, eaInstanceId: string): Promise<void> {
     const channel = getChannel(eaInstanceId);
     if (!channel) {
       response.status(409).json({ error: "REGISTER_REQUIRED" });
@@ -122,7 +128,7 @@ export function startLocalServer(deps: LocalServerDeps): Promise<Server> {
       configVersion: channel.configVersion,
       runtimeConfig: channel.runtimeConfig,
       tradingMode: channel.tradingMode,
-      commands: takeAndAcknowledge(eaInstanceId),
+      commands: await takeAndAcknowledge(eaInstanceId),
     });
   }
 
@@ -184,7 +190,7 @@ export function startLocalServer(deps: LocalServerDeps): Promise<Server> {
         configVersion: channel.configVersion,
         runtimeConfig: channel.runtimeConfig,
         tradingMode: channel.tradingMode,
-        commands: takeAndAcknowledge(registration.eaInstanceId),
+        commands: await takeAndAcknowledge(registration.eaInstanceId),
       });
     }),
   );
@@ -219,9 +225,12 @@ export function startLocalServer(deps: LocalServerDeps): Promise<Server> {
         openPositions: heartbeat.positions.length,
       });
 
-      void gateway.sendEvent(statusEvent).then((ack) => {
-        if (ack?.ok) applyAck(channel, ack);
-      });
+      // Wait for the gateway ack (bounded) so desiredState/config/mode in the
+      // payload below are the DB truth at this moment — not last heartbeat's
+      // values. A stale STOPPED here used to undo a just-executed START (and
+      // a stale RUNNING could re-arm a bot right after FORCE_STOP).
+      const ack = await gateway.sendEvent(statusEvent, 2_500);
+      if (ack?.ok) applyAck(channel, ack);
 
       // Full account snapshots are heavier; send them at a lower cadence.
       if (channel.heartbeatCount % 3 === 0) {
@@ -245,18 +254,35 @@ export function startLocalServer(deps: LocalServerDeps): Promise<Server> {
         );
       }
 
-      sendPollPayload(response, heartbeat.eaInstanceId);
+      await sendPollPayload(response, heartbeat.eaInstanceId);
     }),
   );
 
-  app.get(`${LOCAL_API_PREFIX}/ea/poll`, (request, response) => {
-    const parsed = pollQuerySchema.safeParse(request.query);
-    if (!parsed.success) {
-      response.status(400).json({ error: "INVALID_QUERY" });
-      return;
-    }
-    sendPollPayload(response, parsed.data.eaInstanceId);
-  });
+  app.get(
+    `${LOCAL_API_PREFIX}/ea/poll`,
+    asyncHandler(async (request, response) => {
+      const parsed = pollQuerySchema.safeParse(request.query);
+      if (!parsed.success) {
+        response.status(400).json({ error: "INVALID_QUERY" });
+        return;
+      }
+      await sendPollPayload(response, parsed.data.eaInstanceId);
+    }),
+  );
+
+  // The EA polls via POST (same transport as heartbeat/result). Lightweight:
+  // no snapshot, no heartbeat side effects — just commands + last known state.
+  app.post(
+    `${LOCAL_API_PREFIX}/ea/poll`,
+    asyncHandler(async (request, response) => {
+      const parsed = pollQuerySchema.safeParse(request.body);
+      if (!parsed.success) {
+        response.status(400).json({ error: "INVALID_QUERY" });
+        return;
+      }
+      await sendPollPayload(response, parsed.data.eaInstanceId);
+    }),
+  );
 
   app.post(
     `${LOCAL_API_PREFIX}/ea/command-result`,
@@ -280,7 +306,11 @@ export function startLocalServer(deps: LocalServerDeps): Promise<Server> {
 
       completeCommand(result.eaInstanceId, result.commandId);
       results.add(event);
-      void results.flush(gateway);
+      // Execution already happened in the EA; flush the result to the gateway
+      // now (bounded) so the DB desired-state/mode update lands before the EA
+      // moves on. The event stays in the durable queue if the gateway is
+      // unreachable, and the 202 below only means "accepted durably".
+      await results.flush(gateway, 2_500);
       logger.info("command_result_accepted", {
         commandId: result.commandId,
         status: result.status,

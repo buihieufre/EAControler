@@ -109,6 +109,18 @@ string gEaInstanceId = "";
 bool   gRegistered = false;
 datetime gLastRegisterAttempt = 0;
 datetime gLastHeartbeat = 0;
+datetime gLastCommandPoll = 0;
+datetime gLastResultFlush = 0;
+bool     gPlatformEngineKick = false;
+// Desired/mode set by a locally executed command whose result the server has
+// not confirmed into the DB yet. Server payloads are briefly stale in that
+// window; reconciling them must not undo the command the EA just ran (the
+// "START applies only after a timeframe switch" bug). Cleared when the server
+// catches up, or after the guard window expires.
+string   gUnconfirmedDesired = "";
+datetime gUnconfirmedDesiredUntil = 0;
+string   gUnconfirmedMode = "";
+datetime gUnconfirmedModeUntil = 0;
 
 // Runtime configuration (versioned on the platform, applied without restart).
 int    gConfigVersion = 0;
@@ -280,7 +292,8 @@ string ExtractObject(const string json, const string key)
 
 // ─────────────────────────── Local agent HTTP ───────────────────────────
 
-bool LocalPost(const string path, const string body, string &response, int &status)
+bool LocalPost(const string path, const string body, string &response, int &status,
+               const int timeoutMs = 5000)
 {
    string url = AgentBaseUrl + path;
    string headers = "Content-Type: application/json\r\nx-agent-token: " + LocalToken + "\r\n";
@@ -291,7 +304,7 @@ bool LocalPost(const string path, const string body, string &response, int &stat
    ArrayResize(data, length);
    StringToCharArray(body, data, 0, length, CP_UTF8);
    ResetLastError();
-   status = WebRequest("POST", url, headers, 5000, data, result, resultHeaders);
+   status = WebRequest("POST", url, headers, timeoutMs, data, result, resultHeaders);
    if(status == -1)
    {
       int code = GetLastError();
@@ -629,6 +642,10 @@ void ReplayRememberedResult(const int index)
 void FlushPendingResults()
 {
    if(ArraySize(gPendingResults) == 0) return;
+   // The timer fires every 50ms; retrying instantly would spin on WebRequest
+   // when the agent is unreachable and starve the strategy engine.
+   if(gLastResultFlush != 0 && (TimeCurrent() - gLastResultFlush) < 1) return;
+   gLastResultFlush = TimeCurrent();
    string remaining[];
    ArrayResize(remaining, 0);
    for(int i = 0; i < ArraySize(gPendingResults); i++)
@@ -831,16 +848,25 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
       // cycle is ever deployed.
       gDesiredState = STATE_RUNNING;
       gState = STATE_RUNNING;
+      gUnconfirmedDesired = STATE_RUNNING;
+      gUnconfirmedDesiredUntil = TimeCurrent() + 60;
+      // Run the engine NOW (timer path), don't wait for the next chart tick:
+      // START must apply on any timeframe and even with no ticks at all.
+      gPlatformEngineKick = true;
    }
    else if(commandType == "PAUSE")
    {
       gDesiredState = STATE_PAUSED;
       gState = STATE_PAUSED;
+      gUnconfirmedDesired = STATE_PAUSED;
+      gUnconfirmedDesiredUntil = TimeCurrent() + 60;
    }
    else if(commandType == "STOP")
    {
       // Graceful: block new cycles, let the running cycle finish on its own.
       gDesiredState = STATE_STOPPED;
+      gUnconfirmedDesired = STATE_STOPPED;
+      gUnconfirmedDesiredUntil = TimeCurrent() + 60;
       if(gTradingMode == "HALF_MANUAL") SetHalfManualDone(true);
       if(CountBotPositions() == 0 && CountBotOrders() == 0)
          gState = STATE_STOPPED;
@@ -848,6 +874,8 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
    else if(commandType == "FORCE_STOP")
    {
       gDesiredState = STATE_STOPPED;
+      gUnconfirmedDesired = STATE_STOPPED;
+      gUnconfirmedDesiredUntil = TimeCurrent() + 120;
       SetHalfManualDone(true);
       gState = STATE_CLOSING;
       CloseBotPositions();
@@ -887,6 +915,8 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
       if(mode == "AUTO" || mode == "HALF_MANUAL")
       {
          gTradingMode = mode;
+         gUnconfirmedMode = mode;
+         gUnconfirmedModeUntil = TimeCurrent() + 60;
          if(mode == "AUTO") SetHalfManualDone(false);
          else if(HalfManualDoneStored()) gHalfManualDone = true;
          Print("Trading mode set to ", mode);
@@ -911,6 +941,7 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
       {
          ApplyConfigJson(configJson);
          gConfigVersion = (int)ExtractNumber(payload, "configVersion", gConfigVersion);
+         gPlatformEngineKick = true;
       }
    }
    else if(commandType == "CLOSE_POSITIONS" || commandType == "CLOSE_PENDING_ORDERS" || commandType == "CLOSE_ALL")
@@ -1040,6 +1071,29 @@ void ReconcileDesiredState(const string response)
    string desired = ExtractString(response, "desiredState");
    if(desired == "RUNNING" || desired == "PAUSED" || desired == "STOPPED")
    {
+      // A just-executed command (e.g. START) is not in the DB yet, so this
+      // payload can carry the pre-command value. Never let it undo the
+      // command: keep the locally confirmed intent until the server catches
+      // up or the guard window expires.
+      if(StringLen(gUnconfirmedDesired) > 0)
+      {
+         if(desired == gUnconfirmedDesired)
+         {
+            gUnconfirmedDesired = "";
+            gUnconfirmedDesiredUntil = 0;
+         }
+         else if(TimeCurrent() <= gUnconfirmedDesiredUntil)
+         {
+            if(DebugLogging)
+               Print("Ignoring stale desiredState ", desired, "; local command intent is ", gUnconfirmedDesired);
+            return;
+         }
+         else
+         {
+            gUnconfirmedDesired = "";
+            gUnconfirmedDesiredUntil = 0;
+         }
+      }
       gDesiredState = desired;
       if(gState == STATE_CLOSING) return;
 
@@ -1062,6 +1116,21 @@ void ReconcileTradingMode(const string response)
 {
    string mode = ExtractString(response, "tradingMode");
    if(mode != "AUTO" && mode != "HALF_MANUAL") return;
+   if(StringLen(gUnconfirmedMode) > 0)
+   {
+      if(mode == gUnconfirmedMode)
+      {
+         gUnconfirmedMode = "";
+         gUnconfirmedModeUntil = 0;
+      }
+      else if(TimeCurrent() <= gUnconfirmedModeUntil)
+         return; // stale payload; the SET_MODE just executed wins for now
+      else
+      {
+         gUnconfirmedMode = "";
+         gUnconfirmedModeUntil = 0;
+      }
+   }
    if(mode != gTradingMode)
       Print("Trading mode: ", mode);
    gTradingMode = mode;
@@ -1122,6 +1191,36 @@ void Heartbeat()
    // DB desired only advances after a COMPLETED command, so reconciling it
    // every heartbeat is self-healing (restart, missed ack) and keeps the
    // flat-stop check in ProcessEngineBody from undoing a confirmed START.
+   ReconcileDesiredState(response);
+   ProcessCommands(response);
+}
+
+// Fast command poll: independent of the heavy heartbeat snapshot and of the
+// chart timeframe/ticks. The agent already exposes this endpoint; the EA just
+// never called it, so commands only moved on the 3s heartbeat. Polling every
+// second (timer-driven) makes FORCE_STOP/START land within ~1s, and executing
+// START also kicks the engine immediately (see OnTimer/OnTick).
+void PollCommands()
+{
+   if(!PlatformEnabled || MQLInfoInteger(MQL_TESTER) || !gRegistered) return;
+   if(gLastCommandPoll != 0 && (TimeCurrent() - gLastCommandPoll) < 1) return;
+   gLastCommandPoll = TimeCurrent();
+   string response = "";
+   int status = 0;
+   // POST (same proven transport as heartbeat/result) with a tiny body.
+   string body = StringFormat("{\"eaInstanceId\":\"%s\"}", JsonEscape(gEaInstanceId));
+   if(!LocalPost("/v1/ea/poll", body, response, status, 2000))
+   {
+      if(status == 409)
+      {
+         Print("Agent reports registration required; registering again.");
+         gRegistered = false;
+      }
+      return;
+   }
+   if(status != 200) return;
+   ApplyConfigFromResponse(response, false);
+   ReconcileTradingMode(response);
    ReconcileDesiredState(response);
    ProcessCommands(response);
 }
@@ -1208,6 +1307,11 @@ void PlatformTimerTick()
          Register();
       return;
    }
+   // Commands first (1s cadence): a FORCE_STOP must not wait for the full
+   // heartbeat snapshot, and a START must execute before the next heartbeat
+   // snapshot is taken. The timer is timeframe-independent by construction.
+   PollCommands();
+   if(!gRegistered) return;
    if(gLastHeartbeat == 0 || (TimeCurrent() - gLastHeartbeat) >= HeartbeatSeconds)
       Heartbeat();
 }
@@ -2336,7 +2440,12 @@ bool CheckTier2RetraceExit(const int bCnt, const int sCnt, const double cyclePnl
 
 void OnTick()
   {
+   // Pick up commands on the tick path too (1s throttle inside), then run the
+   // engine in the same tick — a START executed here deploys its cycle now,
+   // not on some later timeframe/tick.
+   PollCommands();
    g_needImmediateRun = false;
+   gPlatformEngineKick = false; // consumed by the ProcessEngine() below
    ProcessEngine();
   }
 
@@ -2344,7 +2453,16 @@ void OnTimer()
   {
    if(MQLInfoInteger(MQL_TESTER)) return;
     PlatformTimerTick();
-   if(g_needImmediateRun || g_closingCycle || (!g_cycleActive && IsTimeAllowed()))
+   // A command just executed (START/RESUME/UPDATE_CONFIG) forces one engine
+   // pass right away, even if no tick arrives and even mid-cycle/time gates
+   // would otherwise skip the timer-driven run. PlatformTradingAllowed()
+   // inside still decides whether trades may actually open.
+   if(gPlatformEngineKick)
+     {
+      gPlatformEngineKick = false;
+      ProcessEngine();
+     }
+   else if(g_needImmediateRun || g_closingCycle || (!g_cycleActive && IsTimeAllowed()))
      {
       g_needImmediateRun = false;
       ProcessEngine();

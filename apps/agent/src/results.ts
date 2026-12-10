@@ -69,13 +69,13 @@ export class ResultQueue {
     return this.items.size;
   }
 
-  async flush(gateway: GatewayClient): Promise<void> {
+  async flush(gateway: GatewayClient, timeoutMs = 8_000): Promise<void> {
     if (this.flushing || this.items.size === 0) return;
     if (!gateway.connected) return;
     this.flushing = true;
     try {
       for (const [eventId, event] of Array.from(this.items.entries())) {
-        const ack = await gateway.sendEvent(event);
+        const ack = await gateway.sendEvent(event, timeoutMs);
         if (ack?.ok) {
           this.remove(eventId);
         } else {
