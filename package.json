@@ -7,6 +7,7 @@
     "node": ">=20 <25"
   },
   "scripts": {
+    "postinstall": "prisma generate",
     "dev": "concurrently -n web,gateway -c cyan,magenta \"pnpm dev:web\" \"pnpm dev:gateway\"",
     "dev:web": "pnpm --filter @mt5/web dev",
     "dev:gateway": "pnpm --filter @mt5/gateway dev",
