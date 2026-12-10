@@ -1,6 +1,6 @@
 # Project Status
 
-> Last updated: 2026-12-09 (Phase 9 close-out)
+> Last updated: 2026-12-10 (production verification)
 
 This document is the canonical, always-honest status of the MT5 Bot Management
 Platform. It is updated as part of the final delivery and must never claim
@@ -19,13 +19,16 @@ deployment, compilation or runtime success without recorded evidence.
 | MQL5 EA (`mql5/PlatformBridgeEA.mq5`) | ⚠️ Written, **not compiled** | No MetaEditor/MSYS2 toolchain on this machine |
 | PostgreSQL via Docker Compose | ✅ Running | `localhost:5433`, container `mt5-platform-postgres` |
 | Seed script | ✅ Working | `pnpm db:seed` ok, seeded team `operations` |
-| Unit tests | ✅ 37/37 passing | `pnpm test` |
+| Unit tests | ✅ 39/39 passing | `pnpm test` |
 | Integration tests (RBAC + commands) | ✅ 14/14 passing | `pnpm test:integration` vs `mt5_platform_test` |
 | HTTP smoke script | ✅ Passing | `pnpm smoke` (login → me → dashboard → lists → bot detail → realtime token → logout) |
 | Web production build | ✅ Passing | `pnpm --filter @mt5/web build` |
 | Gateway dev runtime | ✅ Healthy | `GET :4001/health` → `status: ok` |
 | Web runtime | ✅ Healthy | `GET :3000/api/v1/health` → `status: ok` |
-| Agent runtime on real VPS | ❌ Not deployed | Not yet enrolled on any Windows host |
+| Agent runtime on real VPS | ⚠️ Agent connected | Gateway health reports `agents: 1` (2026-12-10); host/VPS identity not verified from here |
+| Production web (Render) | ✅ Live | `https://eacontroler.onrender.com/api/v1/health` → `status: ok`, database `up`, gateway `up` (2026-12-10) |
+| Production gateway (Render) | ✅ Live | `https://eacontroler-gateway.onrender.com/health` → `service: mt5-gateway`, `agents: 1` (2026-12-10) |
+| Bot creation flow (UI + API) | ✅ Fixed in `09de77b` | Form now wires `terminalId`/`vpsId` via `setValue` (previously resolver blocked submit silently) and supports pre-creating an OFFLINE terminal by VPS + terminalKey; typecheck + 39/39 unit tests + web build pass |
 
 ## 2. Phase completion
 
