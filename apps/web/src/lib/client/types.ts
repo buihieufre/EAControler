@@ -257,6 +257,28 @@ export interface AccountDetail {
   }>;
 }
 
+export interface BotTemplateItem {
+  id: string;
+  name: string;
+  strategy: string;
+  symbol: string;
+  magicNumber: number;
+  tradingMode: "AUTO" | "HALF_MANUAL";
+  broker: string | null;
+  server: string | null;
+  currency: string | null;
+  notes: string | null;
+  config: RuntimeConfig | null;
+  botCount: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface BrokerServerItem {
+  broker: string;
+  server: string;
+}
+
 export interface BotListItem {
   id: string;
   name: string;
@@ -264,6 +286,7 @@ export interface BotListItem {
   symbol: string;
   magicNumber: number;
   botKey: string;
+  template: { id: string; name: string } | null;
   account: { id: string; login: string; broker: string; currency: string };
   terminal: { id: string; terminalKey: string; vpsId: string; vpsName: string };
   actualState: BotState;
@@ -320,6 +343,7 @@ export interface BotDetail {
   botKey: string;
   desiredState: string;
   tradingMode: "AUTO" | "HALF_MANUAL";
+  template: { id: string; name: string } | null;
   actualState: BotState;
   storedActualState: string;
   runtimeConfigVersion: number;

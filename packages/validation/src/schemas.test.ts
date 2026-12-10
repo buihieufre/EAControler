@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   createBotSchema,
+  createBotTemplateSchema,
   createCommandSchema,
   createUserSchema,
   teamSettingsSchema,
+  updateBotTemplateSchema,
   updatePermissionsSchema,
   tradeQuerySchema,
 } from "./index.js";
@@ -52,6 +54,51 @@ describe("createBotSchema", () => {
     expect(() =>
       createBotSchema.parse({ ...valid, terminalPath: "C:\\MT5\\terminal64.exe" }),
     ).toThrow();
+  });
+
+  it("accepts an optional template and trading mode alongside a terminal", () => {
+    expect(
+      createBotSchema.parse({ ...valid, templateId: "template_1", tradingMode: "HALF_MANUAL" }),
+    ).toMatchObject({ templateId: "template_1", tradingMode: "HALF_MANUAL" });
+    expect(() => createBotSchema.parse({ ...valid, tradingMode: "MANUAL" })).toThrow();
+  });
+});
+
+describe("bot template schemas", () => {
+  const valid = {
+    name: "Pincer XAUUSD",
+    strategy: "STOP TWO SIDE",
+    symbol: "XAUUSD.c",
+    magicNumber: 990030,
+    tradingMode: "AUTO" as const,
+    broker: "EC Markets Ltd.",
+    server: "ECMarketsLtd-MT5-Live06",
+    currency: "USC",
+  };
+
+  it("accepts a valid template with an optional runtime config", () => {
+    expect(createBotTemplateSchema.parse(valid)).toMatchObject(valid);
+    expect(
+      createBotTemplateSchema.parse({ ...valid, config: { riskPercent: 2 } }).config,
+    ).toMatchObject({ riskPercent: 2 });
+    expect(createBotTemplateSchema.parse({ ...valid, config: null }).config).toBeNull();
+  });
+
+  it("rejects invalid magic numbers and symbols", () => {
+    expect(() => createBotTemplateSchema.parse({ ...valid, magicNumber: 0 })).toThrow();
+    expect(() => createBotTemplateSchema.parse({ ...valid, symbol: "XAU USD" })).toThrow();
+    expect(() => createBotTemplateSchema.parse({ ...valid, currency: "US" })).toThrow();
+  });
+
+  it("allows partial updates and clearing optional fields", () => {
+    expect(updateBotTemplateSchema.parse({ magicNumber: 990031 })).toMatchObject({
+      magicNumber: 990031,
+    });
+    expect(updateBotTemplateSchema.parse({ broker: null, config: null })).toMatchObject({
+      broker: null,
+      config: null,
+    });
+    expect(() => updateBotTemplateSchema.parse({ tradingMode: "MANUAL" })).toThrow();
   });
 });
 

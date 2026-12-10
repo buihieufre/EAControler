@@ -145,6 +145,8 @@ model Team {
   accounts        TradingAccount[]
   accountSessions AccountSession[]
   bots            Bot[]
+  botTemplates    BotTemplate[]
+  brokerServers   BrokerServer[]
   commands        Command[]
   positions       PositionSnapshot[]
   pendingOrders   PendingOrderSnapshot[]
@@ -173,6 +175,7 @@ model User {
   auditLogs          AuditLog[]              @relation("AuditActor")
   configVersions     BotConfigurationVersion[] @relation("ConfigAuthor")
   createdBots        Bot[]                   @relation("BotCreator")
+  createdTemplates   BotTemplate[]           @relation("TemplateCreator")
   createdEnrollments AgentEnrollmentToken[]  @relation("EnrollmentCreator")
 }
 
@@ -391,11 +394,56 @@ model AccountSession {
 
 // ─────────────────────────── Bots & configuration ───────────────────────────
 
+/// Reusable bot blueprint. Creating a bot from a template copies its
+/// defaults (strategy/symbol/magic/mode/broker/server/runtime config) into
+/// the bot; every field stays editable per bot at creation time.
+model BotTemplate {
+  id           String      @id @default(cuid())
+  teamId       String
+  name         String
+  strategy     String
+  symbol       String
+  magicNumber  Int
+  tradingMode  TradingMode @default(AUTO)
+  broker       String?
+  server       String?
+  currency     String?
+  notes        String?
+  config       Json?
+  createdById  String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  team      Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy User?   @relation("TemplateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  bots      Bot[]
+
+  @@unique([teamId, name])
+  @@index([teamId])
+}
+
+/// Saved broker/server pairs offered as dropdown choices when creating bots
+/// or templates. Pairs are upserted whenever a bot/template is saved with a
+/// broker + server, and seeded in listings from existing trading accounts.
+model BrokerServer {
+  id        String   @id @default(cuid())
+  teamId    String
+  broker    String
+  server    String
+  createdAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, broker, server])
+  @@index([teamId])
+}
+
 model Bot {
   id                  String           @id @default(cuid())
   teamId              String
   accountId           String
   terminalId          String
+  templateId          String?
   name                String
   strategy            String
   symbol              String
@@ -414,6 +462,7 @@ model Bot {
   team          Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
   account       TradingAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
   terminal      Terminal        @relation(fields: [terminalId], references: [id], onDelete: Cascade)
+  template      BotTemplate?    @relation(fields: [templateId], references: [id], onDelete: SetNull)
   createdBy     User?           @relation("BotCreator", fields: [createdById], references: [id], onDelete: SetNull)
   configuration BotConfiguration?
   configVersions BotConfigurationVersion[]
@@ -427,6 +476,7 @@ telemetry     Telemetry[]
   @@unique([accountId, magicNumber])
   @@index([teamId, accountId])
   @@index([terminalId])
+  @@index([templateId])
   @@index([teamId, isArchived])
 }
 

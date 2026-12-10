@@ -28,7 +28,14 @@ import {
 } from "@/components/ui/select";
 import { apiGet, apiPost, errorMessage } from "@/lib/client/api";
 import { botStateLabel } from "@/lib/client/format";
-import type { Paginated, TerminalItem, VpsListItem } from "@/lib/client/types";
+import type {
+  BotTemplateItem,
+  BrokerServerItem,
+  Paginated,
+  TerminalItem,
+  VpsListItem,
+} from "@/lib/client/types";
+import { BrokerServerDatalists } from "./broker-server-datalist";
 
 interface CreatedBot {
   id: string;
@@ -64,12 +71,28 @@ export function CreateBotDialog() {
     staleTime: 30_000,
   });
 
+  const templatesQuery = useQuery<Paginated<BotTemplateItem>>({
+    queryKey: ["bot-templates"],
+    queryFn: () => apiGet("/bot-templates"),
+    enabled: open,
+    staleTime: 30_000,
+  });
+
+  const brokerServersQuery = useQuery<Paginated<BrokerServerItem>>({
+    queryKey: ["broker-servers"],
+    queryFn: () => apiGet("/broker-servers"),
+    enabled: open,
+    staleTime: 30_000,
+  });
+
   const {
     register,
     handleSubmit,
     reset,
     setError,
     setValue,
+    watch,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<CreateBotInput>({
     resolver: zodResolver(createBotSchema),
@@ -82,8 +105,33 @@ export function CreateBotDialog() {
       accountServer: "",
       accountBroker: "",
       accountCurrency: "USD",
+      tradingMode: "AUTO",
     },
   });
+
+  const brokerValue = watch("accountBroker") ?? "";
+  const tradingModeValue = watch("tradingMode") ?? "AUTO";
+  const templateValue = watch("templateId") ?? "";
+
+  /** Copies a template's defaults into the form. Everything stays editable:
+   * the template magic is only a starting point for this bot. */
+  function handleTemplateChange(value: string) {
+    if (value === "__none__") {
+      setValue("templateId", undefined);
+      return;
+    }
+    const template = (templatesQuery.data?.items ?? []).find((item) => item.id === value);
+    setValue("templateId", value);
+    if (!template) return;
+    setValue("strategy", template.strategy, { shouldValidate: true });
+    setValue("symbol", template.symbol, { shouldValidate: true });
+    setValue("magicNumber", template.magicNumber, { shouldValidate: true });
+    setValue("tradingMode", template.tradingMode, { shouldValidate: true });
+    if (template.broker) setValue("accountBroker", template.broker);
+    if (template.server) setValue("accountServer", template.server);
+    if (template.currency) setValue("accountCurrency", template.currency);
+    if (!getValues("name")?.trim()) setValue("name", template.name, { shouldValidate: true });
+  }
 
   const terminalsForVps = (terminalsQuery.data?.items ?? []).filter(
     (terminal) => terminal.vps.id === vpsId,
@@ -116,8 +164,10 @@ export function CreateBotDialog() {
       const isNewTerminal = terminalChoice === NEW_TERMINAL;
       const payload: CreateBotInput = {
         ...values,
-        accountBroker: values.accountBroker || undefined,
-        accountCurrency: values.accountCurrency || undefined,
+        accountBroker: values.accountBroker?.trim() || undefined,
+        accountCurrency: values.accountCurrency?.trim().toUpperCase() || undefined,
+        templateId: values.templateId || undefined,
+        tradingMode: values.tradingMode || undefined,
         terminalId: isNewTerminal ? undefined : terminalChoice || undefined,
         vpsId: isNewTerminal ? vpsId : undefined,
         terminalKey: isNewTerminal ? values.terminalKey?.trim() : undefined,
@@ -205,6 +255,28 @@ export function CreateBotDialog() {
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+            <div className="space-y-2">
+              <Label>Mẫu bot (tuỳ chọn)</Label>
+              <Select value={templateValue} onValueChange={handleTemplateChange}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Chọn mẫu để điền sẵn chiến lược, ký hiệu, magic, broker/server…" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Không dùng mẫu</SelectItem>
+                  {(templatesQuery.data?.items ?? []).map((template) => (
+                    <SelectItem key={template.id} value={template.id}>
+                      {template.name} · {template.symbol} · magic {template.magicNumber}
+                      {template.broker ? ` · ${template.broker}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Chọn mẫu sẽ điền sẵn các trường bên dưới — magic và mọi giá trị khác vẫn sửa
+                được trước khi tạo. Quản lý mẫu ở nút “Mẫu bot” tại trang Bot.
+              </p>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Tên bot" error={errors.name?.message}>
                 <Input placeholder="EURUSD breakout" {...register("name")} />
@@ -223,6 +295,24 @@ export function CreateBotDialog() {
                   placeholder="10001"
                   {...register("magicNumber", { valueAsNumber: true })}
                 />
+              </Field>
+              <Field label="Chế độ giao dịch" error={errors.tradingMode?.message}>
+                <Select
+                  value={tradingModeValue}
+                  onValueChange={(value) =>
+                    setValue("tradingMode", value as "AUTO" | "HALF_MANUAL", {
+                      shouldValidate: true,
+                    })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="AUTO">Tự động — lặp chu kỳ liên tục</SelectItem>
+                    <SelectItem value="HALF_MANUAL">Bán thủ công — mỗi lần chạy đúng 1 chu kỳ</SelectItem>
+                  </SelectContent>
+                </Select>
               </Field>
             </div>
 
@@ -322,15 +412,24 @@ export function CreateBotDialog() {
                 <Input placeholder="51234567" inputMode="numeric" {...register("accountLogin")} />
               </Field>
               <Field label="Server tài khoản" error={errors.accountServer?.message}>
-                <Input placeholder="Broker-Live01" {...register("accountServer")} />
+                <Input placeholder="Broker-Live01" list="bot-servers" {...register("accountServer")} />
               </Field>
               <Field label="Broker (tuỳ chọn)" error={errors.accountBroker?.message}>
-                <Input placeholder="Broker Ltd" {...register("accountBroker")} />
+                <Input placeholder="Broker Ltd" list="bot-brokers" {...register("accountBroker")} />
               </Field>
               <Field label="Loại tiền (tuỳ chọn)" error={errors.accountCurrency?.message}>
                 <Input placeholder="USD" maxLength={3} {...register("accountCurrency")} />
               </Field>
             </div>
+            <BrokerServerDatalists
+              idPrefix="bot"
+              items={brokerServersQuery.data?.items ?? []}
+              broker={brokerValue}
+            />
+            <p className="text-xs text-muted-foreground">
+              Broker/server: chọn từ danh sách đã lưu hoặc gõ giá trị mới — cặp mới sẽ được lưu
+              lại để chọn ở lần sau.
+            </p>
 
             {errors.root?.message ? (
               <div className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-300">

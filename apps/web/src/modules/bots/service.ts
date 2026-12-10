@@ -13,6 +13,7 @@ import {
 import { DEFAULT_RUNTIME_CONFIG, runtimeConfigSchema, type BotState } from "@mt5/protocol";
 import type { CreateBotInput, UpdateBotInput } from "@mt5/validation";
 import { commandInclude, toCommandDto } from "@/modules/commands/service";
+import { upsertBrokerServer } from "@/modules/bot-templates/service";
 import type { PositionSide } from "@prisma/client";
 
 export interface BotListParams {
@@ -90,6 +91,7 @@ export async function listBots(ctx: AuthContext, params: BotListParams) {
             vps: { select: { id: true, name: true } },
           },
         },
+        template: { select: { id: true, name: true } },
         instances: {
           orderBy: [{ lastHeartbeatAt: "desc" }, { connectedAt: "desc" }],
           take: 1,
@@ -157,6 +159,7 @@ export async function listBots(ctx: AuthContext, params: BotListParams) {
           vpsId: bot.terminal.vps.id,
           vpsName: bot.terminal.vps.name,
         },
+        template: bot.template ? { id: bot.template.id, name: bot.template.name } : null,
         actualState: state,
         storedActualState: bot.actualState,
         desiredState: bot.desiredState,
@@ -183,6 +186,7 @@ export async function getBotDetail(ctx: AuthContext, botId: string) {
     include: {
       account: true,
       terminal: { include: { vps: true } },
+      template: { select: { id: true, name: true } },
       instances: { orderBy: [{ lastHeartbeatAt: "desc" }, { connectedAt: "desc" }] },
     },
   });
@@ -243,6 +247,7 @@ export async function getBotDetail(ctx: AuthContext, botId: string) {
     botKey: full.botKey,
     desiredState: full.desiredState,
     tradingMode: full.tradingMode,
+    template: full.template ? { id: full.template.id, name: full.template.name } : null,
     actualState: state,
     storedActualState: full.actualState,
     runtimeConfigVersion: full.runtimeConfigVersion,
@@ -379,6 +384,24 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
   });
   if (existingBot) throw new ConflictError("Magic Number này đã được bot khác dùng trên tài khoản");
 
+  // Template defaults were already copied into the submitted fields by the
+  // form (and remain editable there). The server only resolves the parts the
+  // form cannot carry: trading mode fallback, the initial runtime config,
+  // and the template link stored on the bot.
+  const template = input.templateId
+    ? await prisma.botTemplate.findFirst({
+        where: { id: input.templateId, teamId: ctx.team.id },
+        select: { id: true, name: true, tradingMode: true, config: true },
+      })
+    : null;
+  if (input.templateId && !template) throw new NotFoundError("Không tìm thấy mẫu bot");
+  const tradingMode = input.tradingMode ?? template?.tradingMode ?? "AUTO";
+  const parsedTemplateConfig = template?.config
+    ? runtimeConfigSchema.safeParse(template.config)
+    : null;
+  const initialConfig =
+    parsedTemplateConfig?.success ? parsedTemplateConfig.data : DEFAULT_RUNTIME_CONFIG;
+
   const botKey = randomToken(12);
   const result = await prisma.$transaction(async (tx) => {
     const account = await tx.tradingAccount.upsert({
@@ -403,6 +426,8 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
         ...(input.accountCurrency ? { currency: input.accountCurrency } : {}),
       },
     });
+
+    await upsertBrokerServer(tx, ctx.team.id, input.accountBroker, input.accountServer);
 
     let terminalId = existingTerminal?.id;
     if (!terminalId) {
@@ -437,6 +462,8 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
         botKey,
         desiredState: "STOPPED",
         actualState: "OFFLINE",
+        tradingMode,
+        templateId: template?.id ?? null,
         createdById: ctx.user.id,
         runtimeConfigVersion: 1,
       },
@@ -451,9 +478,9 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
         botId: bot.id,
         configurationId: configuration.id,
         version: 1,
-        config: DEFAULT_RUNTIME_CONFIG,
+        config: initialConfig,
         publishedAt: new Date(),
-        changeNote: "Cấu hình mặc định ban đầu",
+        changeNote: template ? `Tạo từ mẫu "${template.name}"` : "Cấu hình mặc định ban đầu",
         createdById: ctx.user.id,
       },
     });
@@ -467,6 +494,8 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
     terminalId: result.terminalId,
     terminalMode: existingTerminal ? "existing" : "manual",
     magicNumber: input.magicNumber,
+    templateId: template?.id ?? null,
+    tradingMode,
   });
 
   return {

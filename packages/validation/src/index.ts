@@ -108,6 +108,10 @@ export const createBotSchema = z
     accountServer: serverName,
     accountBroker: z.string().max(120).optional(),
     accountCurrency: z.string().length(3).toUpperCase().optional(),
+    /** Optional template this bot is created from; its defaults were copied
+     * into the fields above and every field may have been edited. */
+    templateId: id.optional(),
+    tradingMode: z.enum(["AUTO", "HALF_MANUAL"]).optional(),
   })
   .superRefine((value, ctx) => {
     const hasExistingTerminal = Boolean(value.terminalId);
@@ -135,6 +139,44 @@ export const updateBotSchema = z.object({
   strategy: z.string().min(2).max(120).optional(),
 });
 export type UpdateBotInput = z.infer<typeof updateBotSchema>;
+
+// ─────────────────────────── Bot templates ───────────────────────────
+// A template is a reusable blueprint: strategy/symbol/default magic number/
+// trading mode/broker/server/currency plus an optional runtime config. The
+// magic number and broker/server are only defaults — they stay editable for
+// each bot created from the template.
+
+const optionalBroker = z.string().trim().max(120).optional();
+const optionalServer = z.string().trim().min(1).max(120).optional();
+
+export const createBotTemplateSchema = z.object({
+  name: z.string().min(2).max(80),
+  strategy: z.string().min(2).max(120),
+  symbol,
+  magicNumber: z.number().int().min(1).max(2_147_483_647),
+  tradingMode: z.enum(["AUTO", "HALF_MANUAL"]).optional(),
+  broker: optionalBroker,
+  server: optionalServer,
+  currency: z.string().trim().length(3).toUpperCase().optional(),
+  notes: z.string().trim().max(500).optional(),
+  /** Runtime config validated against the protocol schema in the service. */
+  config: z.record(z.unknown()).optional().nullable(),
+});
+export type CreateBotTemplateInput = z.infer<typeof createBotTemplateSchema>;
+
+export const updateBotTemplateSchema = z.object({
+  name: z.string().min(2).max(80).optional(),
+  strategy: z.string().min(2).max(120).optional(),
+  symbol: symbol.optional(),
+  magicNumber: z.number().int().min(1).max(2_147_483_647).optional(),
+  tradingMode: z.enum(["AUTO", "HALF_MANUAL"]).optional(),
+  broker: optionalBroker.nullable().optional(),
+  server: optionalServer.nullable().optional(),
+  currency: z.string().trim().length(3).toUpperCase().nullable().optional(),
+  notes: z.string().trim().max(500).nullable().optional(),
+  config: z.record(z.unknown()).nullable().optional(),
+});
+export type UpdateBotTemplateInput = z.infer<typeof updateBotTemplateSchema>;
 
 const closeScope = z.enum(["POSITIONS", "PENDING", "BOTH"]);
 

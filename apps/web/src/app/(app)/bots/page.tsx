@@ -9,6 +9,7 @@ import { Pagination } from "@/components/app/pagination";
 import { StatusBadge } from "@/components/app/status-badge";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/app/states";
 import { CreateBotDialog } from "@/components/features/bots/create-bot-dialog";
+import { BotTemplateDialog } from "@/components/features/bots/bot-template-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -68,7 +69,12 @@ export default function BotsPage() {
               <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
               Làm mới
             </Button>
-            {me.data?.role === "ADMIN" ? <CreateBotDialog /> : null}
+            {me.data?.role === "ADMIN" ? (
+              <>
+                <BotTemplateDialog />
+                <CreateBotDialog />
+              </>
+            ) : null}
           </>
         }
       />
@@ -151,6 +157,11 @@ export default function BotsPage() {
                           {bot.name}
                         </Link>
                         <div className="text-xs text-muted-foreground">{bot.strategy}</div>
+                        {bot.template ? (
+                          <div className="text-xs text-muted-foreground">
+                            Mẫu: {bot.template.name}
+                          </div>
+                        ) : null}
                       </TableCell>
                       <TableCell className="numeric text-xs">
                         <div>{bot.account.login}</div>
