@@ -729,46 +729,6 @@ int CountBotOrders()
    return count;
 }
 
-int CloseBotPositions()
-{
-   int failures = 0;
-   for(int i = PositionsTotal() - 1; i >= 0; i--)
-   {
-      ulong ticket = PositionGetTicket(i);
-      if(ticket == 0) continue;
-      if(!PositionSelectByTicket(ticket)) continue;
-      if(PositionGetString(POSITION_SYMBOL) != gSymbol) continue;
-      if(PositionGetInteger(POSITION_MAGIC) != gMagic) continue;
-      if(!gPlatformTrade.PositionClose(ticket))
-      {
-         failures++;
-         Print("Position close failed for #", ticket, ": ", gPlatformTrade.ResultRetcodeDescription());
-      }
-      Sleep(50);
-   }
-   return failures;
-}
-
-int DeleteBotOrders()
-{
-   int failures = 0;
-   for(int i = OrdersTotal() - 1; i >= 0; i--)
-   {
-      ulong ticket = OrderGetTicket(i);
-      if(ticket == 0) continue;
-      if(!OrderSelect(ticket)) continue;
-      if(OrderGetString(ORDER_SYMBOL) != gSymbol) continue;
-      if(OrderGetInteger(ORDER_MAGIC) != gMagic) continue;
-      if(!gPlatformTrade.OrderDelete(ticket))
-      {
-         failures++;
-         Print("Pending order delete failed for #", ticket, ": ", gPlatformTrade.ResultRetcodeDescription());
-      }
-      Sleep(50);
-   }
-   return failures;
-}
-
 int CountBotPositionsByProfit(const bool profitable)
 {
    int count = 0;
@@ -785,8 +745,18 @@ int CountBotPositionsByProfit(const bool profitable)
    return count;
 }
 
-int CloseBotPositionsByProfit(const bool profitable)
+// Bulk close exactly like the strategy's own cycle close (CloseAllPositions /
+// AsyncPositionClose): fire every close request back-to-back in async mode —
+// no waiting for each fill, no per-order Sleep trickle. The server fills them
+// together; WaitBotPositionsGone then mops up any remainder the server
+// requoted/rejected, until flat or timeout. profitMode: 0 = all positions,
+// 1 = profitable only, -1 = losing only. Returns the number of failed sends.
+int BulkCloseBotPositions(const int profitMode)
 {
+   int failures = 0;
+   int fired = 0;
+   bool useAsync = (InpAsyncCloseCancel && !MQLInfoInteger(MQL_TESTER));
+   gPlatformTrade.SetAsyncMode(useAsync);
    for(int i = PositionsTotal() - 1; i >= 0; i--)
    {
       ulong ticket = PositionGetTicket(i);
@@ -794,13 +764,83 @@ int CloseBotPositionsByProfit(const bool profitable)
       if(!PositionSelectByTicket(ticket)) continue;
       if(PositionGetString(POSITION_SYMBOL) != gSymbol) continue;
       if(PositionGetInteger(POSITION_MAGIC) != gMagic) continue;
-      double p = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
-      if(!(profitable ? (p > 0.0) : (p < 0.0))) continue;
-      if(!gPlatformTrade.PositionClose(ticket))
-         Print("Profit-scoped close failed for #", ticket, ": ", gPlatformTrade.ResultRetcodeDescription());
-      Sleep(50);
+      if(profitMode != 0)
+      {
+         double p = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
+         if(profitMode > 0 ? !(p > 0.0) : !(p < 0.0)) continue;
+      }
+      if(gPlatformTrade.PositionClose(ticket))
+         fired++;
+      else
+      {
+         failures++;
+         Print("Bulk position close send failed for #", ticket, ": ", gPlatformTrade.ResultRetcodeDescription());
+      }
    }
-   return CountBotPositionsByProfit(profitable);
+   gPlatformTrade.SetAsyncMode(false);
+   if(fired > 0)
+      Print("Bulk close fired for ", fired, " position(s) (async=", useAsync, ")");
+   return failures;
+}
+
+int BulkDeleteBotOrders()
+{
+   int failures = 0;
+   int fired = 0;
+   bool useAsync = (InpAsyncCloseCancel && !MQLInfoInteger(MQL_TESTER));
+   gPlatformTrade.SetAsyncMode(useAsync);
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      ulong ticket = OrderGetTicket(i);
+      if(ticket == 0) continue;
+      if(!OrderSelect(ticket)) continue;
+      if(OrderGetString(ORDER_SYMBOL) != gSymbol) continue;
+      if(OrderGetInteger(ORDER_MAGIC) != gMagic) continue;
+      if(gPlatformTrade.OrderDelete(ticket))
+         fired++;
+      else
+      {
+         failures++;
+         Print("Bulk pending delete send failed for #", ticket, ": ", gPlatformTrade.ResultRetcodeDescription());
+      }
+   }
+   gPlatformTrade.SetAsyncMode(false);
+   if(fired > 0)
+      Print("Bulk delete fired for ", fired, " pending order(s) (async=", useAsync, ")");
+   return failures;
+}
+
+// After a bulk fire: give the server a beat to fill, then re-fire at whatever
+// remains, until flat or the deadline. Only then may the command report
+// COMPLETED (send alone is never success).
+bool WaitBotPositionsGone(const int profitMode, const int timeoutMs)
+{
+   ulong deadline = GetTickCount64() + (ulong)timeoutMs;
+   while(true)
+   {
+      int rem = (profitMode == 0) ? CountBotPositions() : CountBotPositionsByProfit(profitMode > 0);
+      if(rem == 0) return true;
+      if(GetTickCount64() >= deadline) return false;
+      Sleep(120);
+      rem = (profitMode == 0) ? CountBotPositions() : CountBotPositionsByProfit(profitMode > 0);
+      if(rem == 0) return true;
+      if(GetTickCount64() >= deadline) return false;
+      BulkCloseBotPositions(profitMode);
+   }
+}
+
+bool WaitBotOrdersGone(const int timeoutMs)
+{
+   ulong deadline = GetTickCount64() + (ulong)timeoutMs;
+   while(true)
+   {
+      if(CountBotOrders() == 0) return true;
+      if(GetTickCount64() >= deadline) return false;
+      Sleep(120);
+      if(CountBotOrders() == 0) return true;
+      if(GetTickCount64() >= deadline) return false;
+      BulkDeleteBotOrders();
+   }
 }
 
 // Half-manual "cycle already done" flag survives an EA restart via a terminal
@@ -878,8 +918,12 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
       gUnconfirmedDesiredUntil = TimeCurrent() + 120;
       SetHalfManualDone(true);
       gState = STATE_CLOSING;
-      CloseBotPositions();
-      DeleteBotOrders();
+      // Cut everything at once like the strategy's own cycle close: async
+      // bulk fire, then mop up remainders until flat (bounded).
+      BulkCloseBotPositions(0);
+      BulkDeleteBotOrders();
+      WaitBotPositionsGone(0, 6000);
+      WaitBotOrdersGone(3000);
       remainingPositions = CountBotPositions();
       remainingPendingOrders = CountBotOrders();
       if(remainingPositions > 0)
@@ -900,7 +944,10 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
    {
       bool profitable = (commandType == "CLOSE_PROFITABLE");
       gState = STATE_CLOSING;
-      remainingPositions = CloseBotPositionsByProfit(profitable);
+      int profitMode = profitable ? 1 : -1;
+      BulkCloseBotPositions(profitMode);
+      WaitBotPositionsGone(profitMode, 6000);
+      remainingPositions = CountBotPositionsByProfit(profitable);
       if(remainingPositions > 0)
       {
          status = "FAILED";
@@ -954,9 +1001,13 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
       gState = STATE_CLOSING;
       int failedCloses = 0;
       if(scope == "POSITIONS" || scope == "BOTH")
-         failedCloses += CloseBotPositions();
+         failedCloses += BulkCloseBotPositions(0);
       if(scope == "PENDING" || scope == "BOTH")
-         failedCloses += DeleteBotOrders();
+         failedCloses += BulkDeleteBotOrders();
+      if(scope == "POSITIONS" || scope == "BOTH")
+         WaitBotPositionsGone(0, 6000);
+      if(scope == "PENDING" || scope == "BOTH")
+         WaitBotOrdersGone(3000);
 
       remainingPositions = CountBotPositions();
       remainingPendingOrders = CountBotOrders();
