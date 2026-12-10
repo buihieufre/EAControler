@@ -138,6 +138,18 @@ export const updateBotSchema = z.object({
   name: z.string().min(2).max(80).optional(),
   strategy: z.string().min(2).max(120).optional(),
   symbol: symbol.optional(),
+  magicNumber: z.number().int().min(1).max(2_147_483_647).optional(),
+  tradingMode: z.enum(["AUTO", "HALF_MANUAL"]).optional(),
+  /** Trading account the bot trades on; login+server identify the account
+   * (created on the fly if new), broker/currency update it. */
+  accountLogin: accountLogin.optional(),
+  accountServer: serverName.optional(),
+  accountBroker: z.string().trim().max(120).optional(),
+  accountCurrency: z.string().trim().length(3).toUpperCase().optional(),
+  /** Reassign the bot to a different existing terminal… */
+  terminalId: id.optional(),
+  /** …and/or rename that terminal's key. */
+  terminalKey: terminalKey.optional(),
 });
 export type UpdateBotInput = z.infer<typeof updateBotSchema>;
 

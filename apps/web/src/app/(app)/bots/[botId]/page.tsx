@@ -173,6 +173,19 @@ export default function BotDetailPage() {
                 name={bot.name}
                 strategy={bot.strategy}
                 symbol={bot.symbol}
+                magicNumber={bot.magicNumber}
+                tradingMode={bot.tradingMode}
+                account={{
+                  login: bot.account.login,
+                  server: bot.account.server,
+                  broker: bot.account.broker,
+                  currency: bot.account.currency,
+                }}
+                terminal={{
+                  id: bot.terminal.id,
+                  terminalKey: bot.terminal.terminalKey,
+                  vpsId: bot.terminal.vpsId,
+                }}
               />
             ) : null}
             <CommandControls

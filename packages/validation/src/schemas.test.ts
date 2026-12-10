@@ -63,6 +63,31 @@ describe("createBotSchema", () => {
     expect(updateBotSchema.parse({ name: "Bot mới" })).toMatchObject({ name: "Bot mới" });
   });
 
+  it("allows editing magic, account, mode and terminal key", () => {
+    expect(
+      updateBotSchema.parse({
+        magicNumber: 990031,
+        tradingMode: "HALF_MANUAL",
+        accountLogin: "51234567",
+        accountServer: "Broker-Live01",
+        accountBroker: "Broker Ltd",
+        accountCurrency: "usc",
+        terminalId: "terminal_1",
+        terminalKey: "mt5-main-2",
+      }),
+    ).toMatchObject({
+      magicNumber: 990031,
+      tradingMode: "HALF_MANUAL",
+      accountLogin: "51234567",
+      accountCurrency: "USC",
+      terminalKey: "mt5-main-2",
+    });
+    expect(() => updateBotSchema.parse({ magicNumber: 0 })).toThrow();
+    expect(() => updateBotSchema.parse({ accountLogin: "51ABC" })).toThrow();
+    expect(() => updateBotSchema.parse({ terminalKey: "bad key!" })).toThrow();
+    expect(() => updateBotSchema.parse({ tradingMode: "MANUAL" })).toThrow();
+  });
+
   it("accepts an optional template and trading mode alongside a terminal", () => {
     expect(
       createBotSchema.parse({ ...valid, templateId: "template_1", tradingMode: "HALF_MANUAL" }),

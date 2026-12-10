@@ -511,17 +511,137 @@ export async function updateBot(ctx: AuthContext, botId: string, input: UpdateBo
   requireAdmin(ctx);
   const bot = await prisma.bot.findFirst({
     where: { id: botId, teamId: ctx.team.id, deletedAt: null },
+    include: {
+      account: { select: { id: true, login: true, server: true, broker: true, currency: true } },
+      terminal: { select: { id: true, terminalKey: true, vpsId: true } },
+    },
   });
   if (!bot) throw new NotFoundError("Không tìm thấy bot");
 
-  const updated = await prisma.bot.update({
-    where: { id: botId },
-    data: { name: input.name, strategy: input.strategy, symbol: input.symbol },
+  // Resolve the target account identity first: the magic number must stay
+  // unique on the account the bot ends up on after this edit.
+  const targetLogin = input.accountLogin ?? bot.account.login;
+  const targetServer = input.accountServer ?? bot.account.server;
+  const effectiveMagic = input.magicNumber ?? bot.magicNumber;
+  const magicConflict = await prisma.bot.findFirst({
+    where: {
+      teamId: ctx.team.id,
+      id: { not: botId },
+      deletedAt: null,
+      magicNumber: effectiveMagic,
+      account: { login: targetLogin, server: targetServer },
+    },
+    select: { id: true },
   });
+  if (magicConflict) {
+    throw new ConflictError("Magic Number này đã được bot khác dùng trên tài khoản");
+  }
+
+  // Resolve the target terminal: an explicit terminalId reassigns the bot,
+  // otherwise edits apply to the bot's current terminal. A terminalKey edit
+  // renames the target terminal (the key belongs to the terminal, so it
+  // applies to every bot running on it).
+  let targetTerminal = bot.terminal;
+  if (input.terminalId && input.terminalId !== bot.terminalId) {
+    const terminal = await prisma.terminal.findFirst({
+      where: { id: input.terminalId, teamId: ctx.team.id, vps: { deletedAt: null } },
+      select: { id: true, terminalKey: true, vpsId: true },
+    });
+    if (!terminal) throw new NotFoundError("Không tìm thấy terminal");
+    targetTerminal = terminal;
+  }
+  const wantsKeyRename =
+    Boolean(input.terminalKey) && input.terminalKey !== targetTerminal.terminalKey;
+  if (wantsKeyRename) {
+    const clash = await prisma.terminal.findFirst({
+      where: {
+        vpsId: targetTerminal.vpsId,
+        terminalKey: input.terminalKey,
+        id: { not: targetTerminal.id },
+      },
+      select: { id: true },
+    });
+    if (clash) throw new ConflictError("Terminal key này đã tồn tại trên VPS");
+  }
+
+  const wantsAccountChange =
+    input.accountLogin !== undefined ||
+    input.accountServer !== undefined ||
+    input.accountBroker !== undefined ||
+    input.accountCurrency !== undefined;
+  const brokerUpdate = input.accountBroker?.trim();
+  const currencyUpdate = input.accountCurrency?.trim().toUpperCase();
+
+  const updated = await prisma.$transaction(async (tx) => {
+    let accountId = bot.accountId;
+    if (wantsAccountChange) {
+      const account = await tx.tradingAccount.upsert({
+        where: {
+          teamId_login_server: {
+            teamId: ctx.team.id,
+            login: targetLogin,
+            server: targetServer,
+          },
+        },
+        create: {
+          teamId: ctx.team.id,
+          login: targetLogin,
+          broker: brokerUpdate || bot.account.broker,
+          server: targetServer,
+          currency: currencyUpdate || bot.account.currency,
+          status: "UNKNOWN",
+        },
+        update: {
+          deletedAt: null,
+          ...(brokerUpdate ? { broker: brokerUpdate } : {}),
+          ...(currencyUpdate ? { currency: currencyUpdate } : {}),
+        },
+        select: { id: true },
+      });
+      accountId = account.id;
+      await upsertBrokerServer(tx, ctx.team.id, brokerUpdate || bot.account.broker, targetServer);
+    }
+
+    if (wantsKeyRename) {
+      await tx.terminal.update({
+        where: { id: targetTerminal.id },
+        data: { terminalKey: input.terminalKey },
+      });
+    }
+
+    return tx.bot.update({
+      where: { id: botId },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.strategy !== undefined ? { strategy: input.strategy } : {}),
+        ...(input.symbol !== undefined ? { symbol: input.symbol } : {}),
+        ...(input.magicNumber !== undefined ? { magicNumber: input.magicNumber } : {}),
+        ...(input.tradingMode !== undefined ? { tradingMode: input.tradingMode } : {}),
+        accountId,
+        terminalId: targetTerminal.id,
+      },
+      include: {
+        terminal: { select: { terminalKey: true } },
+      },
+    });
+  });
+
   await auditFromContext(ctx, "bot.update", "bot", botId, {
     fields: Object.keys(input),
+    accountId: updated.accountId,
+    terminalId: updated.terminalId,
+    magicNumber: updated.magicNumber,
   });
-  return { id: updated.id, name: updated.name };
+  return {
+    id: updated.id,
+    name: updated.name,
+    symbol: updated.symbol,
+    magicNumber: updated.magicNumber,
+    tradingMode: updated.tradingMode,
+    accountId: updated.accountId,
+    terminalId: updated.terminalId,
+    terminalKey: updated.terminal.terminalKey,
+  };
 }
 
 /** Public helper for the webhook-facing enrollment UI. */
