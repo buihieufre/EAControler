@@ -269,7 +269,9 @@ export function CommandControls({
             <AlertDialogDescription>
               {closeAction?.description} This sends a command for <strong>{botName}</strong>. The
               command is only marked complete after the EA reports zero remaining positions in
-              scope. If anything remains, the command fails with the remaining counts.
+              scope. If anything remains, the command fails with the remaining counts. While the bot
+              is running it may re-arm its grid immediately, so pause it first if the close should
+              stick.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

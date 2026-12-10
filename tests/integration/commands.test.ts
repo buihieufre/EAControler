@@ -93,6 +93,36 @@ describe("command creation", () => {
     });
   });
 
+  it("scopes profit-filtered closes to positions", async () => {
+    const ctx = await ctxFor(fixture, fixture.operatorId, "USER");
+    const profitable = await createBotCommand(ctx, fixture.botId, {
+      type: "CLOSE_PROFITABLE",
+      idempotencyKey: "integration-close-profitable",
+    });
+    expect(profitable.command.payload).toMatchObject({
+      scope: "POSITIONS",
+      symbol: "EURUSD",
+      magicNumber: 20001,
+    });
+
+    const losing = await createBotCommand(ctx, fixture.botId, {
+      type: "CLOSE_LOSING",
+      idempotencyKey: "integration-close-losing",
+    });
+    expect(losing.command.payload).toMatchObject({ scope: "POSITIONS" });
+  });
+
+  it("queues a mode switch as a SET_MODE command", async () => {
+    const admin = await ctxFor(fixture, fixture.adminId, "ADMIN");
+    const result = await createBotCommand(admin, fixture.botId, {
+      type: "SET_MODE",
+      mode: "HALF_MANUAL",
+      idempotencyKey: "integration-mode-1",
+    });
+    expect(result.command.type).toBe("SET_MODE");
+    expect(result.command.payload).toEqual({ mode: "HALF_MANUAL" });
+  });
+
   it("denies commands when the capability is missing", async () => {
     const viewer = await ctxFor(fixture, fixture.viewerId, "VIEWER");
     await expect(
