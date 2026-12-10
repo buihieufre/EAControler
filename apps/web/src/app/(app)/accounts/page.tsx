@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { Eye, RefreshCw, Search, Wallet } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Eye, RefreshCw, Search, Trash2, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { PageHeader } from "@/components/app/page-header";
 import { Pagination } from "@/components/app/pagination";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -20,9 +22,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { apiGet, errorMessage } from "@/lib/client/api";
+import { apiDelete, apiGet, errorMessage } from "@/lib/client/api";
 import { formatMoney, plClass } from "@/lib/client/format";
-import { useDebounced } from "@/lib/client/hooks";
+import { useDebounced, useMe } from "@/lib/client/hooks";
 import type { AccountListItem, Paginated } from "@/lib/client/types";
 
 const PAGE_SIZE = 25;
@@ -31,6 +33,18 @@ export default function AccountsPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search);
+  const me = useMe();
+  const isAdmin = me.data?.role === "ADMIN";
+  const queryClient = useQueryClient();
+
+  async function deleteAccount(accountId: string, login: string) {
+    await apiDelete(`/accounts/${accountId}`);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+      queryClient.invalidateQueries({ queryKey: ["bots"] }),
+    ]);
+    toast.success(`Đã xoá tài khoản ${login} và các bot gắn kèm`);
+  }
 
   const query = useQuery<Paginated<AccountListItem>>({
     queryKey: ["accounts", page, debouncedSearch],
@@ -148,12 +162,37 @@ export default function AccountsPage() {
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button asChild variant="ghost" size="sm">
-                          <Link href={`/accounts/${account.id}`}>
-                            <Eye />
-                            Xem
-                          </Link>
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button asChild variant="ghost" size="sm">
+                            <Link href={`/accounts/${account.id}`}>
+                              <Eye />
+                              Xem
+                            </Link>
+                          </Button>
+                          {isAdmin ? (
+                            <ConfirmDialog
+                              trigger={
+                                <Button variant="ghost" size="sm" className="text-red-400">
+                                  <Trash2 />
+                                  Xoá
+                                </Button>
+                              }
+                              title="Xoá tài khoản này?"
+                              description={
+                                <span>
+                                  Tài khoản {account.login} ({account.broker} · {account.server}) cùng{" "}
+                                  {account.botCount} bot gắn với tài khoản sẽ bị xoá vĩnh viễn khỏi nền
+                                  tảng, kèm lịch sử vị thế và lệnh đã đóng của tài khoản. Lệnh đang mở
+                                  trên MT5 không bị đóng — hãy gỡ EA hoặc đóng lệnh trước nếu cần. Hành
+                                  động này không hoàn tác được.
+                                </span>
+                              }
+                              confirmLabel="Xoá tài khoản"
+                              destructive
+                              onConfirm={() => deleteAccount(account.id, account.login)}
+                            />
+                          ) : null}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import type { AuthContext } from "@/lib/auth";
-import { getAccessScope, requireAccountAccess } from "@/lib/scope";
+import { auditFromContext } from "@/lib/audit";
+import { ConflictError, NotFoundError } from "@/lib/errors";
+import { getAccessScope, requireAccountAccess, requireAdmin } from "@/lib/scope";
 import { iso, num } from "@/lib/serialize";
-import { effectiveAccountCapabilities } from "@mt5/shared-types";
+import { effectiveAccountCapabilities, isBotHeartbeatStale } from "@mt5/shared-types";
 import type { Capability } from "@mt5/shared-types";
 
 export interface AccountListParams {
@@ -175,5 +177,75 @@ export async function getAccountDetail(ctx: AuthContext, accountId: string) {
       botName: trade.bot?.name ?? null,
       closedAt: iso(trade.closedAt),
     })),
+  };
+}
+
+/**
+ * Hard-deletes the account together with every bot attached to it (schema
+ * cascades remove instances, configurations, snapshots and trades; commands
+ * keep their rows with bot/account set to null). Blocked while any attached
+ * bot's EA is still heartbeat-fresh, so an account cannot be deleted out
+ * from under a live EA. ADMIN only.
+ */
+export async function deleteAccount(ctx: AuthContext, accountId: string) {
+  requireAdmin(ctx);
+  const account = await prisma.tradingAccount.findFirst({
+    where: { id: accountId, teamId: ctx.team.id, deletedAt: null },
+    select: {
+      id: true,
+      login: true,
+      broker: true,
+      server: true,
+      bots: {
+        where: { deletedAt: null },
+        select: {
+          id: true,
+          name: true,
+          instances: { select: { lastHeartbeatAt: true } },
+        },
+      },
+    },
+  });
+  if (!account) throw new NotFoundError("Không tìm thấy tài khoản");
+
+  const onlineBots = account.bots.filter((bot) =>
+    bot.instances.some((instance) => !isBotHeartbeatStale(instance.lastHeartbeatAt)),
+  );
+  if (onlineBots.length > 0) {
+    throw new ConflictError(
+      `Không xoá được: bot ${onlineBots.map((bot) => `"${bot.name}"`).join(", ")} vẫn đang trực tuyến. Hãy gỡ EA khỏi chart hoặc dừng hẳn EA rồi thử lại.`,
+    );
+  }
+
+  const botIds = account.bots.map((bot) => bot.id);
+  await prisma.$transaction(async (tx) => {
+    if (botIds.length > 0) {
+      // Expire in-flight commands so the gateway never dispatches a command
+      // for a bot that no longer exists.
+      await tx.command.updateMany({
+        where: {
+          botId: { in: botIds },
+          state: { in: ["PENDING", "DISPATCHED", "ACKNOWLEDGED", "EXECUTING"] },
+        },
+        data: {
+          state: "EXPIRED",
+          lastErrorCode: "BOT_DELETED",
+          lastErrorMessage: "Bot đã bị xoá cùng tài khoản",
+        },
+      });
+    }
+    await tx.tradingAccount.delete({ where: { id: accountId } });
+  });
+
+  await auditFromContext(ctx, "account.delete", "account", accountId, {
+    login: account.login,
+    broker: account.broker,
+    server: account.server,
+    deletedBots: account.bots.map((bot) => ({ id: bot.id, name: bot.name })),
+  });
+  return {
+    id: account.id,
+    login: account.login,
+    deletedBotCount: botIds.length,
   };
 }

@@ -2,16 +2,19 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useParams, useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Bot as BotIcon,
   KeyRound,
   RefreshCw,
+  Trash2,
   TrendingUp,
   Wallet,
 } from "lucide-react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { PageHeader } from "@/components/app/page-header";
 import { StatCard } from "@/components/app/stat-card";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -32,7 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { apiGet, errorMessage } from "@/lib/client/api";
+import { apiDelete, apiGet, errorMessage } from "@/lib/client/api";
 import {
   botStateLabel,
   formatDate,
@@ -50,8 +53,20 @@ import type { BotDetail, ConfigurationData } from "@/lib/client/types";
 
 export default function BotDetailPage() {
   const { botId } = useParams<{ botId: string }>();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const me = useMe();
   const [tab, setTab] = useState("overview");
+
+  async function deleteBot() {
+    await apiDelete(`/bots/${botId}`);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["bots"] }),
+      queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+    ]);
+    toast.success("Đã xoá bot");
+    router.push("/bots");
+  }
 
   const query = useQuery<BotDetail>({
     queryKey: ["bot", botId],
@@ -168,25 +183,47 @@ export default function BotDetailPage() {
               Làm mới
             </Button>
             {me.data?.role === "ADMIN" ? (
-              <EditBotDialog
-                botId={bot.id}
-                name={bot.name}
-                strategy={bot.strategy}
-                symbol={bot.symbol}
-                magicNumber={bot.magicNumber}
-                tradingMode={bot.tradingMode}
-                account={{
-                  login: bot.account.login,
-                  server: bot.account.server,
-                  broker: bot.account.broker,
-                  currency: bot.account.currency,
-                }}
-                terminal={{
-                  id: bot.terminal.id,
-                  terminalKey: bot.terminal.terminalKey,
-                  vpsId: bot.terminal.vpsId,
-                }}
-              />
+              <>
+                <EditBotDialog
+                  botId={bot.id}
+                  name={bot.name}
+                  strategy={bot.strategy}
+                  symbol={bot.symbol}
+                  magicNumber={bot.magicNumber}
+                  tradingMode={bot.tradingMode}
+                  account={{
+                    login: bot.account.login,
+                    server: bot.account.server,
+                    broker: bot.account.broker,
+                    currency: bot.account.currency,
+                  }}
+                  terminal={{
+                    id: bot.terminal.id,
+                    terminalKey: bot.terminal.terminalKey,
+                    vpsId: bot.terminal.vpsId,
+                  }}
+                />
+                <ConfirmDialog
+                  trigger={
+                    <Button variant="outline" size="sm" className="text-red-400">
+                      <Trash2 />
+                      Xoá bot
+                    </Button>
+                  }
+                  title="Xoá bot này?"
+                  description={
+                    <span>
+                      Bot {bot.name} ({bot.symbol} · magic {bot.magicNumber} · tài khoản{" "}
+                      {bot.account.login} @ {bot.account.server}) sẽ bị xoá vĩnh viễn khỏi nền tảng.
+                      Lệnh đang mở trên MT5 của bot này không bị đóng — hãy gỡ EA hoặc đóng lệnh trước
+                      nếu cần. Hành động này không hoàn tác được.
+                    </span>
+                  }
+                  confirmLabel="Xoá bot"
+                  destructive
+                  onConfirm={deleteBot}
+                />
+              </>
             ) : null}
             <CommandControls
               botId={bot.id}

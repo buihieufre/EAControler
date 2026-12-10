@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { Activity, Bot as BotIcon, RefreshCw, Wallet } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Activity, Bot as BotIcon, RefreshCw, Trash2, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { PageHeader } from "@/components/app/page-header";
 import { StatCard } from "@/components/app/stat-card";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -20,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { apiGet, errorMessage } from "@/lib/client/api";
+import { apiDelete, apiGet, errorMessage } from "@/lib/client/api";
 import {
   formatDateShort,
   formatMoney,
@@ -31,15 +33,40 @@ import {
   relativeTime,
   sideLabel,
 } from "@/lib/client/format";
+import { useMe } from "@/lib/client/hooks";
 import type { AccountDetail } from "@/lib/client/types";
 
 export default function AccountDetailPage() {
   const { accountId } = useParams<{ accountId: string }>();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const isAdmin = me.data?.role === "ADMIN";
   const query = useQuery<AccountDetail>({
     queryKey: ["account", accountId],
     queryFn: () => apiGet(`/accounts/${accountId}`),
     refetchInterval: 30_000,
   });
+
+  async function deleteAccount() {
+    await apiDelete(`/accounts/${accountId}`);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+      queryClient.invalidateQueries({ queryKey: ["bots"] }),
+    ]);
+    toast.success("Đã xoá tài khoản và các bot gắn kèm");
+    router.push("/accounts");
+  }
+
+  async function deleteBot(botId: string, name: string) {
+    await apiDelete(`/bots/${botId}`);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["account", accountId] }),
+      queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+      queryClient.invalidateQueries({ queryKey: ["bots"] }),
+    ]);
+    toast.success(`Đã xoá bot ${name}`);
+  }
 
   if (query.isPending) {
     return (
@@ -77,15 +104,43 @@ export default function AccountDetailPage() {
           </span>
         }
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
-            disabled={query.isFetching}
-          >
-            <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-            Làm mới
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void query.refetch()}
+              disabled={query.isFetching}
+            >
+              <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
+              Làm mới
+            </Button>
+            {isAdmin ? (
+              <ConfirmDialog
+                trigger={
+                  <Button variant="outline" size="sm" className="text-red-400">
+                    <Trash2 />
+                    Xoá tài khoản
+                  </Button>
+                }
+                title="Xoá tài khoản này?"
+                description={
+                  <span>
+                    Tài khoản {account.login} ({account.broker} · {account.server}) cùng mọi bot gắn
+                    với tài khoản sẽ bị xoá vĩnh viễn khỏi nền tảng
+                    {account.bots.length > 0
+                      ? `: ${account.bots.map((bot) => bot.name).join(", ")}. `
+                      : ". "}
+                    Lịch sử vị thế và lệnh đã đóng của tài khoản cũng bị xoá. Lệnh đang mở trên MT5
+                    không bị đóng — hãy gỡ EA hoặc đóng lệnh trước nếu cần. Hành động này không hoàn
+                    tác được.
+                  </span>
+                }
+                confirmLabel="Xoá tài khoản"
+                destructive
+                onConfirm={deleteAccount}
+              />
+            ) : null}
+          </>
         }
       />
 
@@ -156,6 +211,7 @@ export default function AccountDetailPage() {
                   <TableHead>Ký hiệu</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead className="text-right">Magic</TableHead>
+                  {isAdmin ? <TableHead className="text-right">Thao tác</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -171,6 +227,30 @@ export default function AccountDetailPage() {
                       <StatusBadge status={bot.actualState} />
                     </TableCell>
                     <TableCell className="numeric text-right font-mono text-xs">{bot.magicNumber}</TableCell>
+                    {isAdmin ? (
+                      <TableCell className="text-right">
+                        <ConfirmDialog
+                          trigger={
+                            <Button variant="ghost" size="sm" className="text-red-400">
+                              <Trash2 />
+                              Xoá
+                            </Button>
+                          }
+                          title="Xoá bot này?"
+                          description={
+                            <span>
+                              Bot {bot.name} ({bot.symbol} · magic {bot.magicNumber}) sẽ bị xoá vĩnh
+                              viễn khỏi nền tảng. Tài khoản {account.login} vẫn còn. Lệnh đang mở trên
+                              MT5 của bot này không bị đóng — hãy gỡ EA hoặc đóng lệnh trước nếu cần.
+                              Hành động này không hoàn tác được.
+                            </span>
+                          }
+                          confirmLabel="Xoá bot"
+                          destructive
+                          onConfirm={() => deleteBot(bot.id, bot.name)}
+                        />
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>

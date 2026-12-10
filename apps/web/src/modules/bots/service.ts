@@ -644,6 +644,58 @@ export async function updateBot(ctx: AuthContext, botId: string, input: UpdateBo
   };
 }
 
+/**
+ * Hard-deletes a single bot (instances/configurations cascade; command and
+ * trade history rows survive with the bot link set to null). Blocked while
+ * the bot's EA is still heartbeat-fresh. ADMIN only.
+ */
+export async function deleteBot(ctx: AuthContext, botId: string) {
+  requireAdmin(ctx);
+  const bot = await prisma.bot.findFirst({
+    where: { id: botId, teamId: ctx.team.id, deletedAt: null },
+    select: {
+      id: true,
+      name: true,
+      symbol: true,
+      magicNumber: true,
+      accountId: true,
+      terminalId: true,
+      instances: { select: { lastHeartbeatAt: true } },
+    },
+  });
+  if (!bot) throw new NotFoundError("Không tìm thấy bot");
+
+  if (bot.instances.some((instance) => !isBotHeartbeatStale(instance.lastHeartbeatAt))) {
+    throw new ConflictError(
+      `Không xoá được: bot "${bot.name}" vẫn đang trực tuyến. Hãy gỡ EA khỏi chart hoặc dừng hẳn EA rồi thử lại.`,
+    );
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.command.updateMany({
+      where: {
+        botId,
+        state: { in: ["PENDING", "DISPATCHED", "ACKNOWLEDGED", "EXECUTING"] },
+      },
+      data: {
+        state: "EXPIRED",
+        lastErrorCode: "BOT_DELETED",
+        lastErrorMessage: "Bot đã bị xoá",
+      },
+    });
+    await tx.bot.delete({ where: { id: botId } });
+  });
+
+  await auditFromContext(ctx, "bot.delete", "bot", botId, {
+    name: bot.name,
+    symbol: bot.symbol,
+    magicNumber: bot.magicNumber,
+    accountId: bot.accountId,
+    terminalId: bot.terminalId,
+  });
+  return { id: bot.id, name: bot.name };
+}
+
 /** Public helper for the webhook-facing enrollment UI. */
 export async function getBotIdentity(ctx: AuthContext, botId: string) {
   const { bot } = await requireBotAccess(ctx, botId);
