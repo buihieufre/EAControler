@@ -8,7 +8,6 @@ import {
   Loader2,
   Pause,
   Play,
-  Square,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -271,7 +270,9 @@ export function CommandControls({
           isOffline
             ? offlineTitle
             : primary.allowed
-              ? undefined
+              ? primary.type === "PAUSE"
+                ? "Pause: no new entries and the pending grid is cancelled; open positions keep being managed. Use Force stop to close everything immediately."
+                : undefined
               : `Requires ${primary.capability} permission on this account`
         }
       >
@@ -279,41 +280,9 @@ export function CommandControls({
         {primary.label}
       </Button>
 
-      <Button
-        size="sm"
-        variant="outline"
-        className={touchButtonClass}
-        onClick={() => send("STOP")}
-        disabled={!canStop || state === "STOPPED" || isOffline || busyState || mutation.isPending}
-        title={
-          isOffline
-            ? offlineTitle
-            : canStop
-              ? "Graceful stop: no new cycles, the current cycle is allowed to finish"
-              : "Requires STOP permission on this account"
-        }
-      >
-        {pendingType === "STOP" ? <Loader2 className="animate-spin" /> : <Square />}
-        Stop
-      </Button>
-
-      <Button
-        size="sm"
-        variant="destructive"
-        className={touchButtonClass}
-        onClick={() => setForceStop(true)}
-        disabled={!canStop || isOffline || busyState || mutation.isPending}
-        title={
-          isOffline
-            ? offlineTitle
-            : canStop
-              ? "Force stop: closes every position and pending order immediately"
-              : "Requires STOP permission on this account"
-        }
-      >
-        <CircleStop />
-        Force stop
-      </Button>
+      {/* No standalone Stop button by design: Pause is the halt-entries
+          control, the mode toggle's Half-manual auto-stops after one cycle,
+          and Force stop (below, last) is the cut-everything-now control. */}
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -342,6 +311,24 @@ export function CommandControls({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <Button
+        size="sm"
+        variant="destructive"
+        className={touchButtonClass}
+        onClick={() => setForceStop(true)}
+        disabled={!canStop || isOffline || busyState || mutation.isPending}
+        title={
+          isOffline
+            ? offlineTitle
+            : canStop
+              ? "Force stop: closes every position and pending order immediately"
+              : "Requires STOP permission on this account"
+        }
+      >
+        {pendingType === "FORCE_STOP" ? <Loader2 className="animate-spin" /> : <CircleStop />}
+        Force stop
+      </Button>
 
       <div
         className="order-last flex min-h-11 basis-full items-center justify-between gap-2 rounded-md border border-border bg-muted/25 px-3 py-1.5 sm:basis-auto sm:border-0 sm:bg-transparent sm:p-0"
