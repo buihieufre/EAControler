@@ -52,17 +52,51 @@ export const vpsIdParamSchema = z.object({ vpsId: id });
 
 // ─────────────────────────── Bots ───────────────────────────
 
-export const createBotSchema = z.object({
-  name: z.string().min(2).max(80),
-  strategy: z.string().min(2).max(120),
-  symbol,
-  magicNumber: z.number().int().min(1).max(2_147_483_647),
-  terminalId: id,
-  accountLogin,
-  accountServer: serverName,
-  accountBroker: z.string().max(120).optional(),
-  accountCurrency: z.string().length(3).toUpperCase().optional(),
-});
+const terminalKey = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Invalid terminal key");
+
+export const createBotSchema = z
+  .object({
+    name: z.string().min(2).max(80),
+    strategy: z.string().min(2).max(120),
+    symbol,
+    magicNumber: z.number().int().min(1).max(2_147_483_647),
+    /** Existing discovered terminal. */
+    terminalId: id.optional(),
+    /** Manual pre-create path: an existing VPS plus a terminal key. The
+     * server creates/finds an OFFLINE Terminal placeholder with that key so
+     * a bot (and its botKey) can be prepared before the agent discovers the
+     * terminal on the VPS. */
+    vpsId: id.optional(),
+    terminalKey: terminalKey.optional(),
+    terminalPath: z.string().trim().min(1).max(500).optional(),
+    accountLogin,
+    accountServer: serverName,
+    accountBroker: z.string().max(120).optional(),
+    accountCurrency: z.string().length(3).toUpperCase().optional(),
+  })
+  .superRefine((value, ctx) => {
+    const hasExistingTerminal = Boolean(value.terminalId);
+    const hasManualTerminal = Boolean(value.vpsId && value.terminalKey);
+    if (hasExistingTerminal === hasManualTerminal) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["terminalId"],
+        message:
+          "Provide either an existing terminal, or a VPS together with a terminal key.",
+      });
+    }
+    if (value.terminalPath && !hasManualTerminal) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["terminalPath"],
+        message: "Terminal path is only valid when pre-creating a terminal.",
+      });
+    }
+  });
 export type CreateBotInput = z.infer<typeof createBotSchema>;
 
 export const updateBotSchema = z.object({

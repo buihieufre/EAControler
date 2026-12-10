@@ -346,11 +346,27 @@ export async function getBotDetail(ctx: AuthContext, botId: string) {
 
 export async function createBot(ctx: AuthContext, input: CreateBotInput) {
   requireAdmin(ctx);
-  const terminal = await prisma.terminal.findFirst({
-    where: { id: input.terminalId, teamId: ctx.team.id, vps: { deletedAt: null } },
-    include: { vps: { select: { id: true, name: true } } },
-  });
-  if (!terminal) throw new NotFoundError("Terminal not found");
+
+  // Two assignment modes (enforced by createBotSchema): an existing
+  // discovered terminal, or a manual VPS + terminalKey pair. In manual mode
+  // the transaction below creates/finds an OFFLINE terminal placeholder so
+  // the bot and its botKey can be prepared before the agent has discovered
+  // the terminal on that VPS. When discovery later reports the same
+  // vpsId + terminalKey, the gateway upserts onto this same row.
+  let existingTerminal: { id: string } | null = null;
+  if (input.terminalId) {
+    existingTerminal = await prisma.terminal.findFirst({
+      where: { id: input.terminalId, teamId: ctx.team.id, vps: { deletedAt: null } },
+      select: { id: true },
+    });
+    if (!existingTerminal) throw new NotFoundError("Terminal not found");
+  } else {
+    const vps = await prisma.vps.findFirst({
+      where: { id: input.vpsId, teamId: ctx.team.id, deletedAt: null },
+      select: { id: true },
+    });
+    if (!vps) throw new NotFoundError("VPS not found");
+  }
 
   const existingBot = await prisma.bot.findFirst({
     where: {
@@ -386,11 +402,32 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
       },
     });
 
+    let terminalId = existingTerminal?.id;
+    if (!terminalId) {
+      const manualTerminal = await tx.terminal.upsert({
+        where: {
+          vpsId_terminalKey: { vpsId: input.vpsId!, terminalKey: input.terminalKey! },
+        },
+        create: {
+          teamId: ctx.team.id,
+          vpsId: input.vpsId!,
+          terminalKey: input.terminalKey!,
+          path: input.terminalPath ?? "",
+          status: "OFFLINE",
+        },
+        update: {
+          ...(input.terminalPath ? { path: input.terminalPath } : {}),
+        },
+        select: { id: true },
+      });
+      terminalId = manualTerminal.id;
+    }
+
     const bot = await tx.bot.create({
       data: {
         teamId: ctx.team.id,
         accountId: account.id,
-        terminalId: terminal.id,
+        terminalId,
         name: input.name,
         strategy: input.strategy,
         symbol: input.symbol,
@@ -419,13 +456,14 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
       },
     });
 
-    return { bot, account };
+    return { bot, account, terminalId };
   });
 
   await auditFromContext(ctx, "bot.create", "bot", result.bot.id, {
     name: input.name,
     accountId: result.account.id,
-    terminalId: terminal.id,
+    terminalId: result.terminalId,
+    terminalMode: existingTerminal ? "existing" : "manual",
     magicNumber: input.magicNumber,
   });
 
@@ -434,7 +472,7 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
     name: result.bot.name,
     botKey,
     accountId: result.account.id,
-    terminalId: terminal.id,
+    terminalId: result.terminalId,
   };
 }
 

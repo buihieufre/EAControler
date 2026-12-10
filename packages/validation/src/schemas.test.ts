@@ -32,6 +32,27 @@ describe("createBotSchema", () => {
     expect(() => createBotSchema.parse({ ...valid, magicNumber: 0 })).toThrow();
     expect(() => createBotSchema.parse({ ...valid, magicNumber: 1.5 })).toThrow();
   });
+
+  it("accepts pre-creating a terminal by VPS + terminal key", () => {
+    const { terminalId: _ignored, ...withoutTerminal } = valid;
+    expect(
+      createBotSchema.parse({
+        ...withoutTerminal,
+        vpsId: "vps_1",
+        terminalKey: "mt5-main",
+        terminalPath: "C:\\MT5\\terminal64.exe",
+      }),
+    ).toMatchObject({ vpsId: "vps_1", terminalKey: "mt5-main" });
+  });
+
+  it("requires exactly one terminal assignment", () => {
+    const { terminalId: _ignored, ...withoutTerminal } = valid;
+    expect(() => createBotSchema.parse(withoutTerminal)).toThrow();
+    expect(() => createBotSchema.parse({ ...valid, vpsId: "vps_1", terminalKey: "mt5-main" })).toThrow();
+    expect(() =>
+      createBotSchema.parse({ ...valid, terminalPath: "C:\\MT5\\terminal64.exe" }),
+    ).toThrow();
+  });
 });
 
 describe("createCommandSchema", () => {
