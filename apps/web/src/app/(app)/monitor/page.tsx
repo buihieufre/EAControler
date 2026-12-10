@@ -26,7 +26,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { apiGet, errorMessage } from "@/lib/client/api";
-import { formatMoney, formatNumber, formatPrice, plClass, relativeTime } from "@/lib/client/format";
+import {
+  formatMoney,
+  formatNumber,
+  formatPrice,
+  orderTypeLabel,
+  plClass,
+  relativeTime,
+  sideLabel,
+} from "@/lib/client/format";
 import type { AccountListItem, ExposureData, Paginated } from "@/lib/client/types";
 
 export default function MonitorPage() {
@@ -48,8 +56,8 @@ export default function MonitorPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Live exposure"
-        description="Every open position and pending order across the accounts you can monitor. Each snapshot comes from the terminal and is scoped by account permissions."
+        title="Giám sát lệnh"
+        description="Mọi vị thế đang mở và lệnh chờ trên các tài khoản bạn giám sát được. Mỗi snapshot đến từ terminal và được giới hạn theo quyền tài khoản."
         actions={
           <Button
             variant="outline"
@@ -58,7 +66,7 @@ export default function MonitorPage() {
             disabled={query.isFetching}
           >
             <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-            Refresh
+            Làm mới
           </Button>
         }
       />
@@ -71,10 +79,10 @@ export default function MonitorPage() {
               onValueChange={setAccountId}
             >
               <SelectTrigger className="w-full sm:w-72">
-                <SelectValue placeholder="Account" />
+                <SelectValue placeholder="Tài khoản" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All accessible accounts</SelectItem>
+                <SelectItem value="ALL">Tất cả tài khoản truy cập được</SelectItem>
                 {accountsQuery.data?.items.map((account) => (
                   <SelectItem key={account.id} value={account.id}>
                     {account.login} · {account.server}
@@ -83,7 +91,7 @@ export default function MonitorPage() {
               </SelectContent>
             </Select>
             <span className="text-xs text-muted-foreground">
-              Snapshots are refreshed by agent reports and on demand.
+              Snapshot được làm mới bởi báo cáo của agent và khi yêu cầu.
             </span>
           </div>
 
@@ -95,51 +103,51 @@ export default function MonitorPage() {
             <>
               <div className="grid gap-4 sm:grid-cols-3">
                 <StatCard
-                  label="Open positions"
+                  label="Vị thế đang mở"
                   value={query.data.summary.positionCount}
                   icon={Activity}
                 />
                 <StatCard
-                  label="Pending orders"
+                  label="Lệnh chờ"
                   value={query.data.summary.pendingOrderCount}
                   icon={Clock}
                 />
                 <StatCard
-                  label="Floating P&L"
+                  label="Lãi/lỗ thả nổi"
                   value={
                     <span className={plClass(query.data.summary.floatingPl)}>
                       {formatMoney(query.data.summary.floatingPl, "USD", { signed: true })}
                     </span>
                   }
-                  hint="Mixed currencies are totalled as reported by the terminal"
+                  hint="Các loại tiền được cộng theo số terminal báo cáo"
                   tone={query.data.summary.floatingPl >= 0 ? "success" : "destructive"}
                 />
               </div>
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Open positions</CardTitle>
-                  <CardDescription>Scoped to the selected account scope.</CardDescription>
+                  <CardTitle>Vị thế đang mở</CardTitle>
+                  <CardDescription>Giới hạn theo phạm vi tài khoản đã chọn.</CardDescription>
                 </CardHeader>
                 <CardContent className="px-0 pb-0">
                   {query.data.positions.length === 0 ? (
                     <div className="px-5 pb-5">
-                      <EmptyState title="No open positions" description="No account in scope has open exposure." />
+                      <EmptyState title="Không có vị thế đang mở" description="Không tài khoản nào trong phạm vi đang có vị thế mở." />
                     </div>
                   ) : (
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Account</TableHead>
-                          <TableHead>Ticket</TableHead>
-                          <TableHead>Symbol</TableHead>
+                          <TableHead>Tài khoản</TableHead>
+                          <TableHead>Mã lệnh</TableHead>
+                          <TableHead>Ký hiệu</TableHead>
                           <TableHead>Bot</TableHead>
-                          <TableHead>Side</TableHead>
-                          <TableHead className="text-right">Volume</TableHead>
-                          <TableHead className="text-right">Open</TableHead>
-                          <TableHead className="text-right">Current</TableHead>
+                          <TableHead>Chiều</TableHead>
+                          <TableHead className="text-right">Khối lượng</TableHead>
+                          <TableHead className="text-right">Giá mở</TableHead>
+                          <TableHead className="text-right">Giá hiện tại</TableHead>
                           <TableHead className="text-right">P&L</TableHead>
-                          <TableHead className="text-right">Opened</TableHead>
+                          <TableHead className="text-right">Thời gian mở</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -149,11 +157,11 @@ export default function MonitorPage() {
                             <TableCell className="numeric font-mono text-xs">{position.ticket}</TableCell>
                             <TableCell className="font-medium">{position.symbol}</TableCell>
                             <TableCell className="text-xs text-muted-foreground">
-                              {position.botName ?? "Unattributed"}
+                              {position.botName ?? "Chưa gắn bot"}
                             </TableCell>
                             <TableCell>
                               <Badge variant={position.side === "BUY" ? "success" : "destructive"}>
-                                {position.side}
+                                {sideLabel(position.side)}
                               </Badge>
                             </TableCell>
                             <TableCell className="numeric text-right">{formatNumber(position.volume)}</TableCell>
@@ -175,26 +183,26 @@ export default function MonitorPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Pending orders</CardTitle>
-                  <CardDescription>Working orders that have not filled yet.</CardDescription>
+                  <CardTitle>Lệnh chờ</CardTitle>
+                  <CardDescription>Các lệnh đang chờ khớp.</CardDescription>
                 </CardHeader>
                 <CardContent className="px-0 pb-0">
                   {query.data.pendingOrders.length === 0 ? (
                     <div className="px-5 pb-5">
-                      <EmptyState title="No pending orders" />
+                      <EmptyState title="Không có lệnh chờ" />
                     </div>
                   ) : (
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Account</TableHead>
-                          <TableHead>Ticket</TableHead>
-                          <TableHead>Symbol</TableHead>
+                          <TableHead>Tài khoản</TableHead>
+                          <TableHead>Mã lệnh</TableHead>
+                          <TableHead>Ký hiệu</TableHead>
                           <TableHead>Bot</TableHead>
-                          <TableHead>Type</TableHead>
-                          <TableHead className="text-right">Volume</TableHead>
-                          <TableHead className="text-right">Price</TableHead>
-                          <TableHead className="text-right">Placed</TableHead>
+                          <TableHead>Loại</TableHead>
+                          <TableHead className="text-right">Khối lượng</TableHead>
+                          <TableHead className="text-right">Giá</TableHead>
+                          <TableHead className="text-right">Thời gian đặt</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -206,9 +214,9 @@ export default function MonitorPage() {
                             <TableCell className="numeric font-mono text-xs">{order.ticket}</TableCell>
                             <TableCell>{order.symbol}</TableCell>
                             <TableCell className="text-xs text-muted-foreground">
-                              {order.botName ?? "Unattributed"}
+                              {order.botName ?? "Chưa gắn bot"}
                             </TableCell>
-                            <TableCell className="text-xs">{order.orderType.replaceAll("_", " ")}</TableCell>
+                            <TableCell className="text-xs">{orderTypeLabel(order.orderType).replaceAll("_", " ")}</TableCell>
                             <TableCell className="numeric text-right">{formatNumber(order.volume)}</TableCell>
                             <TableCell className="numeric text-right">{formatPrice(order.price)}</TableCell>
                             <TableCell className="text-right text-xs text-muted-foreground">
@@ -223,9 +231,9 @@ export default function MonitorPage() {
               </Card>
 
               <p className="text-xs text-muted-foreground">
-                Need per-bot control? Open a bot from{" "}
+                Cần điều khiển từng bot? Mở một bot trong{" "}
                 <Link href="/bots" className="text-primary hover:underline">
-                  Bots
+                  Bot
                 </Link>
                 .
               </p>

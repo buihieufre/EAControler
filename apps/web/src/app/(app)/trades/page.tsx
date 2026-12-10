@@ -28,7 +28,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { apiGet, errorMessage } from "@/lib/client/api";
-import { formatMoney, formatNumber, formatPrice, plClass, relativeTime } from "@/lib/client/format";
+import {
+  formatMoney,
+  formatNumber,
+  formatPrice,
+  plClass,
+  relativeTime,
+  sideLabel,
+} from "@/lib/client/format";
 import { useDebounced } from "@/lib/client/hooks";
 import type { AccountListItem, BotListItem, Paginated, TradeList } from "@/lib/client/types";
 
@@ -83,8 +90,8 @@ export default function TradesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Trade history"
-        description="Closed trades attributed to bots by magic number, with account-currency P&L. Filters apply server-side within the accounts you can access."
+        title="Lịch sử lệnh"
+        description="Các lệnh đã đóng được gắn cho bot theo magic number, P&L theo loại tiền tài khoản. Bộ lọc áp dụng ở server trong phạm vi tài khoản bạn truy cập được."
         actions={
           <Button
             variant="outline"
@@ -93,7 +100,7 @@ export default function TradesPage() {
             disabled={query.isFetching}
           >
             <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-            Refresh
+            Làm mới
           </Button>
         }
       />
@@ -102,7 +109,7 @@ export default function TradesPage() {
         <CardContent className="space-y-4 p-4 sm:p-5">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Account</Label>
+              <Label className="text-xs text-muted-foreground">Tài khoản</Label>
               <Select
                 value={accountId}
                 onValueChange={(value) => {
@@ -111,10 +118,10 @@ export default function TradesPage() {
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="All accounts" />
+                  <SelectValue placeholder="Tất cả tài khoản" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All accounts</SelectItem>
+                  <SelectItem value="ALL">Tất cả tài khoản</SelectItem>
                   {accountsQuery.data?.items.map((account) => (
                     <SelectItem key={account.id} value={account.id}>
                       {account.login} · {account.server}
@@ -133,10 +140,10 @@ export default function TradesPage() {
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="All bots" />
+                  <SelectValue placeholder="Tất cả bot" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All bots</SelectItem>
+                  <SelectItem value="ALL">Tất cả bot</SelectItem>
                   {botsQuery.data?.items.map((bot) => (
                     <SelectItem key={bot.id} value={bot.id}>
                       {bot.name} ({bot.symbol})
@@ -146,7 +153,7 @@ export default function TradesPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Symbol</Label>
+              <Label className="text-xs text-muted-foreground">Ký hiệu</Label>
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -161,7 +168,7 @@ export default function TradesPage() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">From</Label>
+              <Label className="text-xs text-muted-foreground">Từ ngày</Label>
               <Input
                 type="date"
                 value={from}
@@ -172,7 +179,7 @@ export default function TradesPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">To</Label>
+              <Label className="text-xs text-muted-foreground">Đến ngày</Label>
               <Input
                 type="date"
                 value={to}
@@ -185,7 +192,7 @@ export default function TradesPage() {
             <div className="flex items-end">
               <Button variant="outline" className="w-full" onClick={resetFilters}>
                 <Download className="rotate-180" />
-                Reset filters
+                Đặt lại bộ lọc
               </Button>
             </div>
           </div>
@@ -198,17 +205,17 @@ export default function TradesPage() {
             <>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard
-                  label="Net P&L"
+                  label="P&L ròng"
                   value={
                     <span className={plClass(query.data.summary.netProfit)}>
                       {formatMoney(query.data.summary.netProfit, "USD", { signed: true })}
                     </span>
                   }
-                  hint="Gross + commission + swap, mixed currencies combined"
+                  hint="Gộp lãi + commission + swap, các loại tiền cộng chung"
                   tone={query.data.summary.netProfit >= 0 ? "success" : "destructive"}
                 />
                 <StatCard
-                  label="Gross P&L"
+                  label="P&L gộp"
                   value={
                     <span className={plClass(query.data.summary.grossProfit)}>
                       {formatMoney(query.data.summary.grossProfit, "USD", { signed: true })}
@@ -216,7 +223,7 @@ export default function TradesPage() {
                   }
                 />
                 <StatCard
-                  label="Commission"
+                  label="Phí (commission)"
                   value={formatMoney(query.data.summary.commission, "USD", { signed: true })}
                 />
                 <StatCard
@@ -228,24 +235,24 @@ export default function TradesPage() {
               {query.data.items.length === 0 ? (
                 <EmptyState
                   icon={History}
-                  title="No closed trades match"
-                  description="Adjust filters or wait for trades to be recorded by the agent."
+                  title="Không có lệnh đã đóng nào khớp"
+                  description="Thay đổi bộ lọc hoặc chờ agent ghi nhận lệnh."
                 />
               ) : (
                 <>
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Ticket</TableHead>
-                        <TableHead>Account</TableHead>
+                        <TableHead>Mã lệnh</TableHead>
+                        <TableHead>Tài khoản</TableHead>
                         <TableHead>Bot</TableHead>
-                        <TableHead>Symbol</TableHead>
-                        <TableHead>Side</TableHead>
-                        <TableHead className="text-right">Volume</TableHead>
-                        <TableHead className="text-right">Entry</TableHead>
-                        <TableHead className="text-right">Exit</TableHead>
-                        <TableHead className="text-right">Profit</TableHead>
-                        <TableHead className="text-right">Closed</TableHead>
+                        <TableHead>Ký hiệu</TableHead>
+                        <TableHead>Chiều</TableHead>
+                        <TableHead className="text-right">Khối lượng</TableHead>
+                        <TableHead className="text-right">Giá vào</TableHead>
+                        <TableHead className="text-right">Giá ra</TableHead>
+                        <TableHead className="text-right">Lãi/lỗ</TableHead>
+                        <TableHead className="text-right">Thời gian đóng</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -254,12 +261,12 @@ export default function TradesPage() {
                           <TableCell className="numeric font-mono text-xs">{trade.ticket}</TableCell>
                           <TableCell className="numeric text-xs">{trade.accountLogin}</TableCell>
                           <TableCell className="text-xs text-muted-foreground">
-                            {trade.botName ?? "Unattributed"}
+                            {trade.botName ?? "Chưa gắn bot"}
                           </TableCell>
                           <TableCell className="font-medium">{trade.symbol}</TableCell>
                           <TableCell>
                             <Badge variant={trade.side === "BUY" ? "success" : "destructive"}>
-                              {trade.side}
+                              {sideLabel(trade.side)}
                             </Badge>
                           </TableCell>
                           <TableCell className="numeric text-right">{formatNumber(trade.volume)}</TableCell>

@@ -15,7 +15,7 @@ import {
 function parseConfig(value: unknown): RuntimeConfig {
   const result = runtimeConfigSchema.safeParse(value);
   if (!result.success) {
-    throw new ValidationError("Invalid runtime configuration", result.error.issues);
+    throw new ValidationError("Cấu hình runtime không hợp lệ", result.error.issues);
   }
   return result.data;
 }
@@ -76,7 +76,7 @@ async function botDeliveryTarget(ctx: AuthContext, botId: string) {
     where: { id: bot.terminalId, teamId: ctx.team.id },
     select: { id: true, vpsId: true },
   });
-  if (!terminal) throw new NotFoundError("Bot terminal not found");
+  if (!terminal) throw new NotFoundError("Không tìm thấy terminal của bot");
   const instance = await prisma.botInstance.findFirst({
     where: { botId: bot.id, terminalId: bot.terminalId },
     orderBy: [{ lastHeartbeatAt: "desc" }, { connectedAt: "desc" }],
@@ -136,7 +136,7 @@ export async function saveConfigurationDraft(
     return { version: version.version, publishedAt: null as string | null };
   } catch (error) {
     if (isUniqueViolation(error)) {
-      throw new ConflictError("Configuration version conflict. Reload and try again.");
+      throw new ConflictError("Xung đột phiên bản cấu hình. Tải lại và thử lần nữa.");
     }
     throw error;
   }
@@ -151,8 +151,8 @@ export async function publishConfiguration(
   const version = await prisma.botConfigurationVersion.findUnique({
     where: { botId_version: { botId: bot.id, version: input.version } },
   });
-  if (!version) throw new NotFoundError("Configuration version not found");
-  if (version.publishedAt) throw new ConflictError("This version is already published");
+  if (!version) throw new NotFoundError("Không tìm thấy phiên bản cấu hình");
+  if (version.publishedAt) throw new ConflictError("Phiên bản này đã được publish");
   const config = parseConfig(version.config);
 
   const commandId = await prisma.$transaction(async (tx) => {
@@ -189,7 +189,7 @@ export async function publishConfiguration(
   return {
     version: version.version,
     command: toCommandDto(command),
-    note: "Published. The EA is only in sync after it reports this version.",
+    note: "Đã publish. EA chỉ đồng bộ sau khi báo cáo đúng phiên bản này.",
   };
 }
 
@@ -202,7 +202,7 @@ export async function rollbackConfiguration(
   const source = await prisma.botConfigurationVersion.findUnique({
     where: { botId_version: { botId: bot.id, version: input.version } },
   });
-  if (!source) throw new NotFoundError("Configuration version not found");
+  if (!source) throw new NotFoundError("Không tìm thấy phiên bản cấu hình");
   const config = parseConfig(source.config);
 
   let newVersionNumber = 0;
@@ -252,7 +252,7 @@ export async function rollbackConfiguration(
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
-      throw new ConflictError("Configuration version conflict. Reload and try again.");
+      throw new ConflictError("Xung đột phiên bản cấu hình. Tải lại và thử lần nữa.");
     }
     throw error;
   }

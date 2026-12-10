@@ -41,6 +41,7 @@ import {
   formatNumber,
   plClass,
   relativeTime,
+  sideLabel,
 } from "@/lib/client/format";
 import type { DashboardData } from "@/lib/client/types";
 
@@ -54,7 +55,7 @@ export default function DashboardPage() {
   if (query.isPending) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Dashboard" description="Fleet health and trading overview." />
+        <PageHeader title="Tổng quan" description="Sức khoẻ hệ thống và tổng quan giao dịch." />
         <LoadingCards count={4} />
         <Skeleton className="h-[320px] w-full" />
       </div>
@@ -64,7 +65,7 @@ export default function DashboardPage() {
   if (query.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Dashboard" />
+        <PageHeader title="Tổng quan" />
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       </div>
     );
@@ -76,8 +77,8 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
-        description="Fleet health and trading overview. Figures come from PostgreSQL and refresh when the gateway reports changes."
+        title="Tổng quan"
+        description="Sức khoẻ hệ thống và tổng quan giao dịch. Số liệu lấy từ PostgreSQL và tự cập nhật khi gateway báo thay đổi."
         actions={
           <Button
             variant="outline"
@@ -86,29 +87,29 @@ export default function DashboardPage() {
             disabled={query.isFetching}
           >
             <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-            Refresh
+            Làm mới
           </Button>
         }
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="VPS online"
+          label="VPS trực tuyến"
           value={`${data.vps.online}/${data.vps.total}`}
           hint={
             <span>
-              {data.vps.delayed} delayed · {data.vps.offline} offline
+              {data.vps.delayed} kết nối chậm · {data.vps.offline} ngoại tuyến
             </span>
           }
           icon={Server}
           tone={data.vps.offline > 0 ? "warning" : "success"}
         />
         <StatCard
-          label="Account equity"
+          label="Equity tài khoản"
           value={formatMoney(data.accounts.equity, "USD", { compact: true })}
           hint={
             <span className={plClass(daily)}>
-              Today {formatMoney(daily, "USD", { signed: true })}
+              Hôm nay {formatMoney(daily, "USD", { signed: true })}
               {data.accounts.currencies.length > 1
                 ? ` · ${data.accounts.currencies.join(" + ")} → USD`
                 : null}
@@ -117,24 +118,24 @@ export default function DashboardPage() {
           icon={Wallet}
         />
         <StatCard
-          label="Bots running"
+          label="Bot đang chạy"
           value={`${data.bots.running}/${data.bots.total}`}
           hint={
             <span>
-              {data.bots.paused} paused · {data.bots.stopped} stopped · {data.bots.offline} offline
+              {data.bots.paused} tạm dừng · {data.bots.stopped} đã dừng · {data.bots.offline} ngoại tuyến
             </span>
           }
           icon={BotIcon}
           tone={data.bots.error > 0 ? "destructive" : "default"}
         />
         <StatCard
-          label="Floating P&L"
+          label="Lãi/lỗ thả nổi"
           value={
             <span className={plClass(data.accounts.floatingPl)}>
               {formatMoney(data.accounts.floatingPl, "USD", { signed: true })}
             </span>
           }
-          hint={`Margin ${formatMoney(data.accounts.margin, "USD", { compact: true })} · Free ${formatMoney(
+          hint={`Ký quỹ ${formatMoney(data.accounts.margin, "USD", { compact: true })} · Khả dụng ${formatMoney(
             data.accounts.freeMargin,
             "USD",
             { compact: true },
@@ -147,12 +148,12 @@ export default function DashboardPage() {
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Closed P&amp;L</CardTitle>
-            <CardDescription>Net realised result per day, last 14 days.</CardDescription>
+            <CardTitle>Lãi/lỗ đã chốt</CardTitle>
+            <CardDescription>Kết quả thực lãi/lỗ ròng theo ngày, 14 ngày qua.</CardDescription>
           </CardHeader>
           <CardContent className="h-[280px] pt-1">
             {data.chart.length === 0 ? (
-              <EmptyState title="No closed trades yet" description="Chart appears once trades are recorded." />
+              <EmptyState title="Chưa có lệnh đã đóng" description="Biểu đồ sẽ hiện khi có lệnh được ghi nhận." />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data.chart} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -187,7 +188,7 @@ export default function DashboardPage() {
                     labelStyle={{ color: "hsl(215 20% 62%)" }}
                     formatter={(value: number | string) => [
                       formatMoney(Number(value), "USD", { signed: true }),
-                      "Net P&L",
+                      "Lãi/lỗ ròng",
                     ]}
                   />
                   <Area
@@ -205,12 +206,12 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent activity</CardTitle>
-            <CardDescription>Latest audit and command events for your scope.</CardDescription>
+            <CardTitle>Hoạt động gần đây</CardTitle>
+            <CardDescription>Các sự kiện nhật ký và lệnh mới nhất trong phạm vi của bạn.</CardDescription>
           </CardHeader>
           <CardContent>
             {data.recentEvents.length === 0 ? (
-              <EmptyState title="No recent activity" description="Actions and commands will appear here." />
+              <EmptyState title="Chưa có hoạt động gần đây" description="Thao tác và lệnh sẽ xuất hiện tại đây." />
             ) : (
               <ul className="space-y-3">
                 {data.recentEvents.map((event) => (
@@ -227,7 +228,7 @@ export default function DashboardPage() {
                         {event.actor} · {relativeTime(event.createdAt)}
                       </p>
                     </div>
-                    <StatusBadge status={event.type === "AUDIT" ? "COMPLETED" : "PENDING"} label={event.type === "AUDIT" ? "Audit" : "Command"} />
+                    <StatusBadge status={event.type === "AUDIT" ? "COMPLETED" : "PENDING"} label={event.type === "AUDIT" ? "Nhật ký" : "Lệnh"} />
                   </li>
                 ))}
               </ul>
@@ -239,30 +240,30 @@ export default function DashboardPage() {
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-3">
           <div className="space-y-1">
-            <CardTitle>Recent closed trades</CardTitle>
-            <CardDescription>Most recent results across accessible accounts.</CardDescription>
+            <CardTitle>Lệnh đã đóng gần đây</CardTitle>
+            <CardDescription>Kết quả mới nhất trên các tài khoản bạn truy cập được.</CardDescription>
           </div>
           <Button asChild variant="outline" size="sm">
-            <Link href="/trades">View history</Link>
+            <Link href="/trades">Xem lịch sử</Link>
           </Button>
         </CardHeader>
         <CardContent className="px-0 pb-0">
           {data.recentTrades.length === 0 ? (
             <div className="px-5 pb-5">
-              <EmptyState title="No trades recorded" description="Closed trades will appear here." />
+              <EmptyState title="Chưa ghi nhận lệnh" description="Các lệnh đã đóng sẽ xuất hiện tại đây." />
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Ticket</TableHead>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>Side</TableHead>
-                  <TableHead className="text-right">Volume</TableHead>
-                  <TableHead className="text-right">Profit</TableHead>
-                  <TableHead>Account</TableHead>
+                  <TableHead>Mã lệnh</TableHead>
+                  <TableHead>Ký hiệu</TableHead>
+                  <TableHead>Chiều</TableHead>
+                  <TableHead className="text-right">Khối lượng</TableHead>
+                  <TableHead className="text-right">Lãi/lỗ</TableHead>
+                  <TableHead>Tài khoản</TableHead>
                   <TableHead>Bot</TableHead>
-                  <TableHead className="text-right">Closed</TableHead>
+                  <TableHead className="text-right">Thời gian đóng</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -273,7 +274,7 @@ export default function DashboardPage() {
                     <TableCell>
                       <StatusBadge
                         status={trade.side === "BUY" ? "COMPLETED" : "ERROR"}
-                        label={trade.side}
+                        label={sideLabel(trade.side)}
                       />
                     </TableCell>
                     <TableCell className="numeric text-right">{formatNumber(trade.volume)}</TableCell>

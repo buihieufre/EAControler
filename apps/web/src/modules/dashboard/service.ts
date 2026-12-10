@@ -268,7 +268,7 @@ export async function getDashboard(ctx: AuthContext) {
               type: "AUDIT",
               title: event.action,
               detail: event.resourceType,
-              actor: event.actor?.name ?? "System",
+              actor: event.actor?.name ?? "Hệ thống",
               createdAt: iso(event.createdAt),
             }),
           )
@@ -278,7 +278,7 @@ export async function getDashboard(ctx: AuthContext) {
               type: "COMMAND",
               title: `${event.type} · ${event.state}`,
               detail: event.bot?.name ?? "Bot",
-              actor: event.requestedBy?.name ?? "System",
+              actor: event.requestedBy?.name ?? "Hệ thống",
               createdAt: iso(event.createdAt),
             }),
           ),

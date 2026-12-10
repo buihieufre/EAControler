@@ -47,7 +47,7 @@ export async function createUser(ctx: AuthContext, input: CreateUserInput) {
   requireAdmin(ctx);
   const email = input.email.trim().toLowerCase();
   const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) throw new ConflictError("A user with this email already exists");
+  if (existing) throw new ConflictError("Đã tồn tại người dùng với email này");
 
   const passwordHash = await hashPassword(input.password);
   const user = await prisma.$transaction(async (tx) => {
@@ -73,14 +73,14 @@ export async function updateUser(ctx: AuthContext, userId: string, input: Update
     where: { teamId_userId: { teamId: ctx.team.id, userId } },
     include: { user: true },
   });
-  if (!membership) throw new NotFoundError("User not found");
+  if (!membership) throw new NotFoundError("Không tìm thấy người dùng");
 
   if (userId === ctx.user.id) {
     if (input.role && input.role !== "ADMIN") {
-      throw new ValidationError("You cannot remove your own administrator role");
+      throw new ValidationError("Bạn không thể tự gỡ vai trò quản trị viên của chính mình");
     }
     if (input.isActive === false) {
-      throw new ValidationError("You cannot deactivate your own account");
+      throw new ValidationError("Bạn không thể tự vô hiệu hoá tài khoản của chính mình");
     }
   }
 
@@ -125,7 +125,7 @@ export async function getPermissionsForUser(ctx: AuthContext, userId: string) {
     where: { teamId_userId: { teamId: ctx.team.id, userId } },
     include: { user: { select: { id: true, name: true, email: true, isActive: true } } },
   });
-  if (!membership) throw new NotFoundError("User not found");
+  if (!membership) throw new NotFoundError("Không tìm thấy người dùng");
 
   const [accounts, permissions] = await Promise.all([
     prisma.tradingAccount.findMany({
@@ -174,7 +174,7 @@ export async function updatePermissions(
   const membership = await prisma.teamMembership.findUnique({
     where: { teamId_userId: { teamId: ctx.team.id, userId } },
   });
-  if (!membership) throw new NotFoundError("User not found");
+  if (!membership) throw new NotFoundError("Không tìm thấy người dùng");
 
   const uniqueAccountIds = Array.from(new Set(input.permissions.map((p) => p.accountId)));
   const accounts = await prisma.tradingAccount.findMany({
@@ -182,7 +182,7 @@ export async function updatePermissions(
     select: { id: true },
   });
   if (accounts.length !== uniqueAccountIds.length) {
-    throw new ValidationError("One or more accounts do not belong to this team");
+    throw new ValidationError("Một hoặc nhiều tài khoản không thuộc team này");
   }
 
   await prisma.$transaction(async (tx) => {

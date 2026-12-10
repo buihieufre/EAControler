@@ -56,8 +56,8 @@ export default function TerminalsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Terminals"
-        description="MetaTrader 5 terminals discovered by agents and linked to trading accounts. Terminals are read-only here; account assignment happens through bot creation."
+        title="Terminal"
+        description="Các terminal MetaTrader 5 do agent phát hiện và gắn với tài khoản giao dịch. Terminal chỉ xem tại đây; việc gán tài khoản diễn ra khi tạo bot."
         actions={
           <Button
             variant="outline"
@@ -66,7 +66,7 @@ export default function TerminalsPage() {
             disabled={query.isFetching}
           >
             <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-            Refresh
+            Làm mới
           </Button>
         }
       />
@@ -85,7 +85,7 @@ export default function TerminalsPage() {
                 <SelectValue placeholder="VPS" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All VPS servers</SelectItem>
+                <SelectItem value="ALL">Tất cả VPS</SelectItem>
                 {vpsQuery.data?.items.map((vps) => (
                   <SelectItem key={vps.id} value={vps.id}>
                     {vps.name}
@@ -101,17 +101,17 @@ export default function TerminalsPage() {
               }}
             >
               <SelectTrigger className="w-full sm:w-40">
-                <SelectValue placeholder="Status" />
+                <SelectValue placeholder="Trạng thái" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All statuses</SelectItem>
-                <SelectItem value="ONLINE">Online</SelectItem>
-                <SelectItem value="OFFLINE">Offline</SelectItem>
-                <SelectItem value="ERROR">Error</SelectItem>
+                <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
+                <SelectItem value="ONLINE">Trực tuyến</SelectItem>
+                <SelectItem value="OFFLINE">Ngoại tuyến</SelectItem>
+                <SelectItem value="ERROR">Lỗi</SelectItem>
               </SelectContent>
             </Select>
             <span className="numeric ml-auto text-xs text-muted-foreground">
-              {query.data ? `${query.data.total} terminal(s)` : null}
+              {query.data ? `${query.data.total} terminal` : null}
             </span>
           </div>
 
@@ -122,8 +122,8 @@ export default function TerminalsPage() {
           ) : query.data.items.length === 0 ? (
             <EmptyState
               icon={MonitorSmartphone}
-              title="No terminals discovered"
-              description="Install MetaTrader 5 on an enrolled VPS. The agent reports terminals from known install locations."
+              title="Chưa phát hiện terminal nào"
+              description="Cài MetaTrader 5 trên một VPS đã enrol. Agent báo cáo terminal từ các vị trí cài đặt đã biết."
             />
           ) : (
             <>
@@ -132,10 +132,10 @@ export default function TerminalsPage() {
                   <TableRow>
                     <TableHead>Terminal</TableHead>
                     <TableHead>VPS</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Current account</TableHead>
-                    <TableHead className="text-right">Bots</TableHead>
-                    <TableHead>Last seen</TableHead>
+                    <TableHead>Trạng thái</TableHead>
+                    <TableHead>Tài khoản hiện tại</TableHead>
+                    <TableHead className="text-right">Bot</TableHead>
+                    <TableHead>Hoạt động gần nhất</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -169,7 +169,7 @@ export default function TerminalsPage() {
                             </div>
                           </>
                         ) : (
-                          <span className="text-muted-foreground">No account attached</span>
+                          <span className="text-muted-foreground">Chưa gắn tài khoản</span>
                         )}
                       </TableCell>
                       <TableCell className="numeric text-right">{terminal.botCount}</TableCell>

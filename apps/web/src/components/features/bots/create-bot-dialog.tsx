@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiGet, apiPost, errorMessage } from "@/lib/client/api";
+import { botStateLabel } from "@/lib/client/format";
 import type { Paginated, TerminalItem, VpsListItem } from "@/lib/client/types";
 
 interface CreatedBot {
@@ -129,8 +130,8 @@ export function CreateBotDialog() {
       await queryClient.invalidateQueries({ queryKey: ["terminals"] });
       await queryClient.invalidateQueries({ queryKey: ["vps"] });
       setCreated(result);
-      toast.success("Bot created", {
-        description: "Attach the bridge EA and enter the bot key shown next.",
+      toast.success("Đã tạo bot", {
+        description: "Gắn EA cầu nối và nhập bot key hiển thị ở bước tiếp theo.",
       });
       reset();
     } catch (error) {
@@ -159,25 +160,25 @@ export function CreateBotDialog() {
       <DialogTrigger asChild>
         <Button size="sm">
           <Plus />
-          New bot
+          Bot mới
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Create bot</DialogTitle>
+          <DialogTitle>Tạo bot</DialogTitle>
           <DialogDescription>
-            Bind one symbol and magic number on an account to a terminal. The magic number must be
-            unique per account; the EA validates it at registration.
+            Gắn một ký hiệu và magic number trên một tài khoản vào một terminal. Magic number phải
+            duy nhất cho mỗi tài khoản; EA sẽ kiểm tra khi đăng ký.
           </DialogDescription>
         </DialogHeader>
 
         {created ? (
           <div className="space-y-4">
             <div className="rounded-md border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-emerald-100">
-              <p className="font-medium">Bot created: {created.name}</p>
+              <p className="font-medium">Đã tạo bot: {created.name}</p>
               <p className="mt-1 text-emerald-200/80">
-                Use these values in the EA inputs on the terminal. The bot key is the EA&apos;s
-                credential for this bot — treat it as sensitive.
+                Dùng các giá trị này trong input của EA trên terminal. Bot key là thông tin đăng
+                nhập của EA cho bot này — hãy coi như nhạy cảm.
               </p>
             </div>
             <div className="grid gap-3 rounded-md border border-border bg-muted/40 p-4 text-sm sm:grid-cols-2">
@@ -191,27 +192,27 @@ export function CreateBotDialog() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Open the bot page for the full EA input checklist and terminal key.
+              Mở trang bot để xem checklist input EA đầy đủ và terminal key.
             </p>
             <DialogFooter>
               <Button variant="outline" onClick={() => handleOpenChange(false)}>
-                Close
+                Đóng
               </Button>
               <Button asChild>
-                <a href={`/bots/${created.id}`}>Open bot</a>
+                <a href={`/bots/${created.id}`}>Mở bot</a>
               </Button>
             </DialogFooter>
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Bot name" error={errors.name?.message}>
+              <Field label="Tên bot" error={errors.name?.message}>
                 <Input placeholder="EURUSD breakout" {...register("name")} />
               </Field>
-              <Field label="Strategy" error={errors.strategy?.message}>
+              <Field label="Chiến lược" error={errors.strategy?.message}>
                 <Input placeholder="London breakout v2" {...register("strategy")} />
               </Field>
-              <Field label="Symbol" error={errors.symbol?.message}>
+              <Field label="Ký hiệu" error={errors.symbol?.message}>
                 <Input placeholder="EURUSD" {...register("symbol")} />
               </Field>
               <Field label="Magic number" error={errors.magicNumber?.message}>
@@ -230,7 +231,7 @@ export function CreateBotDialog() {
                 <Field label="VPS" error={errors.vpsId?.message}>
                   <Select value={vpsId} onValueChange={handleVpsChange}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select a VPS" />
+                      <SelectValue placeholder="Chọn một VPS" />
                     </SelectTrigger>
                     <SelectContent>
                       {vpsQuery.data?.items.length ? (
@@ -242,7 +243,7 @@ export function CreateBotDialog() {
                         ))
                       ) : (
                         <SelectItem value="__none__" disabled>
-                          No VPS records yet — create one on the VPS page first
+                          Chưa có VPS nào — tạo một VPS ở trang VPS trước
                         </SelectItem>
                       )}
                     </SelectContent>
@@ -258,18 +259,18 @@ export function CreateBotDialog() {
                   >
                     <SelectTrigger>
                       <SelectValue
-                        placeholder={vpsId ? "Select a terminal" : "Select a VPS first"}
+                        placeholder={vpsId ? "Chọn một terminal" : "Chọn VPS trước"}
                       />
                     </SelectTrigger>
                     <SelectContent>
                       {terminalsForVps.map((terminal) => (
                         <SelectItem key={terminal.id} value={terminal.id}>
-                          {terminal.terminalKey} · {terminal.status}
-                          {terminal.botCount > 0 ? ` · ${terminal.botCount} bot(s)` : ""}
+                          {terminal.terminalKey} · {botStateLabel(terminal.status)}
+                          {terminal.botCount > 0 ? ` · ${terminal.botCount} bot` : ""}
                         </SelectItem>
                       ))}
                       <SelectItem value={NEW_TERMINAL}>
-                        New terminal (pre-create with a key)…
+                        Terminal mới (tạo trước bằng key)…
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -278,14 +279,14 @@ export function CreateBotDialog() {
 
               {vpsId && terminalsForVps.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  No terminals are registered on this VPS yet. Choose “New terminal” to
-                  pre-create one now, or enroll the agent from the VPS page so it can
-                  discover the terminals installed there.
+                  Chưa có terminal nào đăng ký trên VPS này. Chọn “Terminal mới” để tạo trước
+                  ngay bây giờ, hoặc enrol agent từ trang VPS để nó phát hiện các terminal đã
+                  cài ở đó.
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Pick an existing terminal discovered by the agent on this VPS. Only choose
-                  “New terminal” when the terminal is not registered yet.
+                  Chọn một terminal có sẵn do agent phát hiện trên VPS này. Chỉ chọn “Terminal
+                  mới” khi terminal chưa được đăng ký.
                 </p>
               )}
 
@@ -295,7 +296,7 @@ export function CreateBotDialog() {
                     <Input placeholder="mt5-main" {...register("terminalKey")} />
                   </Field>
                   <Field
-                    label="Terminal path (optional)"
+                    label="Đường dẫn terminal (tuỳ chọn)"
                     error={errors.terminalPath?.message}
                   >
                     <Input
@@ -304,9 +305,9 @@ export function CreateBotDialog() {
                     />
                   </Field>
                   <p className="text-xs text-muted-foreground sm:col-span-2">
-                    Creates an OFFLINE terminal placeholder with this key on the selected VPS,
-                    so the bot and its botKey can be prepared before discovery. When the agent
-                    later reports this key, it reuses this terminal row.
+                    Tạo một terminal placeholder trạng thái NGOẠI TUYẾN với key này trên VPS đã
+                    chọn, để chuẩn bị sẵn bot và botKey trước khi agent phát hiện. Khi agent báo
+                    cáo key này sau đó, nó sẽ dùng lại terminal này.
                   </p>
                 </div>
               ) : null}
@@ -317,16 +318,16 @@ export function CreateBotDialog() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Account login" error={errors.accountLogin?.message}>
+              <Field label="Login tài khoản" error={errors.accountLogin?.message}>
                 <Input placeholder="51234567" inputMode="numeric" {...register("accountLogin")} />
               </Field>
-              <Field label="Account server" error={errors.accountServer?.message}>
+              <Field label="Server tài khoản" error={errors.accountServer?.message}>
                 <Input placeholder="Broker-Live01" {...register("accountServer")} />
               </Field>
-              <Field label="Broker (optional)" error={errors.accountBroker?.message}>
+              <Field label="Broker (tuỳ chọn)" error={errors.accountBroker?.message}>
                 <Input placeholder="Broker Ltd" {...register("accountBroker")} />
               </Field>
-              <Field label="Currency (optional)" error={errors.accountCurrency?.message}>
+              <Field label="Loại tiền (tuỳ chọn)" error={errors.accountCurrency?.message}>
                 <Input placeholder="USD" maxLength={3} {...register("accountCurrency")} />
               </Field>
             </div>
@@ -339,11 +340,11 @@ export function CreateBotDialog() {
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-                Cancel
+                Huỷ
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="animate-spin" /> : null}
-                Create bot
+                Tạo bot
               </Button>
             </DialogFooter>
           </form>

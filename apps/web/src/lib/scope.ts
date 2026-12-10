@@ -8,7 +8,7 @@ import {
 import type { AccountPermission, Bot, TradingAccount } from "@prisma/client";
 
 export function requireAdmin(ctx: AuthContext): void {
-  if (ctx.role !== "ADMIN") throw new ForbiddenError("Administrator access required");
+  if (ctx.role !== "ADMIN") throw new ForbiddenError("Cần quyền quản trị viên");
 }
 
 export interface AccessScope {
@@ -81,7 +81,7 @@ export async function requireAccountAccess(
   const account = await prisma.tradingAccount.findFirst({
     where: { id: accountId, teamId: ctx.team.id, deletedAt: null },
   });
-  if (!account) throw new NotFoundError("Account not found");
+  if (!account) throw new NotFoundError("Không tìm thấy tài khoản");
 
   if (ctx.role === "ADMIN") {
     return { account, permission: null, capabilities: effectiveAccountCapabilities("ADMIN", []) };
@@ -90,7 +90,7 @@ export async function requireAccountAccess(
   const permission = await prisma.accountPermission.findUnique({
     where: { userId_accountId: { userId: ctx.user.id, accountId } },
   });
-  if (!permission || permission.teamId !== ctx.team.id) throw new NotFoundError("Account not found");
+  if (!permission || permission.teamId !== ctx.team.id) throw new NotFoundError("Không tìm thấy tài khoản");
 
   return {
     account,
@@ -106,7 +106,7 @@ export async function requireCapability(
 ): Promise<{ account: TradingAccount; capabilities: Capability[] }> {
   const { account, capabilities } = await requireAccountAccess(ctx, accountId);
   if (!capabilities.includes(required)) {
-    throw new ForbiddenError(`Missing ${required} permission for this account`);
+    throw new ForbiddenError(`Thiếu quyền ${required} cho tài khoản này`);
   }
   return { account, capabilities };
 }
@@ -128,7 +128,7 @@ export async function requireBotAccess(
     },
     include: { account: true },
   });
-  if (!bot) throw new NotFoundError("Bot not found");
+  if (!bot) throw new NotFoundError("Không tìm thấy bot");
   const { capabilities } = await requireCapability(ctx, bot.accountId, required);
   return { bot, capabilities };
 }
@@ -141,11 +141,11 @@ export async function requireVpsAccess(ctx: AuthContext, vpsId: string) {
       terminals: { where: { status: { not: "OFFLINE" } }, orderBy: { terminalKey: "asc" } },
     },
   });
-  if (!vps) throw new NotFoundError("VPS not found");
+  if (!vps) throw new NotFoundError("Không tìm thấy VPS");
 
   if (ctx.role !== "ADMIN") {
     const scope = await getAccessScope(ctx);
-    if (!scope.vpsIds.includes(vpsId)) throw new NotFoundError("VPS not found");
+    if (!scope.vpsIds.includes(vpsId)) throw new NotFoundError("Không tìm thấy VPS");
   }
   return vps;
 }

@@ -22,9 +22,9 @@ export function assertSameOrigin(request: Request): void {
   const verdict = evaluateOrigin(request);
   if (verdict === "allow") return;
   if (verdict === "invalid") {
-    throw new ApiError(403, "FORBIDDEN", "Invalid origin");
+    throw new ApiError(403, "FORBIDDEN", "Origin không hợp lệ");
   }
-  throw new ApiError(403, "FORBIDDEN", "Cross-origin request rejected");
+  throw new ApiError(403, "FORBIDDEN", "Yêu cầu khác origin bị từ chối");
 }
 
 export interface ApiErrorBody {
@@ -96,7 +96,7 @@ export function apiRoute<C = RouteContext>(
             {
               error: {
                 code: "VALIDATION_ERROR",
-                message: "Invalid input",
+                message: "Dữ liệu không hợp lệ",
                 details: error.issues.map((issue) => ({
                   path: issue.path.join("."),
                   message: issue.message,
@@ -110,7 +110,7 @@ export function apiRoute<C = RouteContext>(
       if (error instanceof SyntaxError) {
         return withNoStore(
           Response.json(
-            { error: { code: "BAD_REQUEST", message: "Malformed JSON body" } },
+            { error: { code: "BAD_REQUEST", message: "Body JSON không hợp lệ" } },
             { status: 400 },
           ),
         );
@@ -123,7 +123,7 @@ export function apiRoute<C = RouteContext>(
       });
       return withNoStore(
         Response.json(
-          { error: { code: "INTERNAL_ERROR", message: "Internal server error" } },
+          { error: { code: "INTERNAL_ERROR", message: "Lỗi máy chủ nội bộ" } },
           { status: 500 },
         ),
       );
@@ -144,7 +144,7 @@ export async function parseJsonBody<T extends z.ZodTypeAny>(
   try {
     body = await request.json();
   } catch {
-    throw new ApiError(400, "BAD_REQUEST", "Request body must be valid JSON");
+    throw new ApiError(400, "BAD_REQUEST", "Body của yêu cầu phải là JSON hợp lệ");
   }
   return schema.parse(body);
 }

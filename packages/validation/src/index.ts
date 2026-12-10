@@ -1,5 +1,36 @@
 import { z } from "zod";
 
+// Vietnamese default messages for built-in Zod issues (forms show these on the web UI).
+z.setErrorMap((issue, ctx) => {
+  switch (issue.code) {
+    case z.ZodIssueCode.invalid_type:
+      return { message: issue.received === "undefined" ? "Trường này là bắt buộc" : "Kiểu dữ liệu không đúng" };
+    case z.ZodIssueCode.invalid_string:
+      return { message: issue.validation === "email" ? "Email không hợp lệ" : "Định dạng không hợp lệ" };
+    case z.ZodIssueCode.too_small:
+      return {
+        message:
+          issue.type === "string"
+            ? `Cần ít nhất ${issue.minimum} ký tự`
+            : `Giá trị phải lớn hơn hoặc bằng ${issue.minimum}`,
+      };
+    case z.ZodIssueCode.too_big:
+      return {
+        message:
+          issue.type === "string"
+            ? `Tối đa ${issue.maximum} ký tự`
+            : `Giá trị phải nhỏ hơn hoặc bằng ${issue.maximum}`,
+      };
+    case z.ZodIssueCode.invalid_enum_value:
+    case z.ZodIssueCode.invalid_literal:
+      return { message: "Giá trị không hợp lệ" };
+    case z.ZodIssueCode.custom:
+      return { message: ctx.defaultError };
+    default:
+      return { message: "Dữ liệu không hợp lệ" };
+  }
+});
+
 export const capabilitiesSchema = z.enum([
   "MONITOR",
   "START",
@@ -16,13 +47,13 @@ const accountLogin = z
   .string()
   .min(1)
   .max(32)
-  .regex(/^[0-9]+$/, "MT5 account login must contain digits only");
+  .regex(/^[0-9]+$/, "Login tài khoản MT5 chỉ chứa chữ số");
 const serverName = z.string().min(1).max(120);
 const symbol = z
   .string()
   .min(1)
   .max(64)
-  .regex(/^[A-Za-z0-9._#\-/]+$/, "Invalid symbol");
+  .regex(/^[A-Za-z0-9._#\-/]+$/, "Ký hiệu không hợp lệ");
 
 // ─────────────────────────── Auth ───────────────────────────
 
@@ -56,7 +87,7 @@ const terminalKey = z
   .string()
   .min(1)
   .max(128)
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Invalid terminal key");
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Terminal key không hợp lệ");
 
 export const createBotSchema = z
   .object({
@@ -86,14 +117,14 @@ export const createBotSchema = z
         code: z.ZodIssueCode.custom,
         path: ["terminalId"],
         message:
-          "Provide either an existing terminal, or a VPS together with a terminal key.",
+          "Hãy chọn một terminal có sẵn, hoặc một VPS kèm terminal key.",
       });
     }
     if (value.terminalPath && !hasManualTerminal) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["terminalPath"],
-        message: "Terminal path is only valid when pre-creating a terminal.",
+        message: "Đường dẫn terminal chỉ hợp lệ khi tạo trước terminal.",
       });
     }
   });
@@ -134,28 +165,28 @@ export const createCommandSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["closeScope"],
-        message: "closeScope is required for CLOSE_ALL (POSITIONS, PENDING or BOTH)",
+        message: "closeScope là bắt buộc cho CLOSE_ALL (POSITIONS, PENDING hoặc BOTH)",
       });
     }
     if (value.type === "SET_MODE" && !value.mode) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["mode"],
-        message: "mode is required for SET_MODE (AUTO or HALF_MANUAL)",
+        message: "mode là bắt buộc cho SET_MODE (AUTO hoặc HALF_MANUAL)",
       });
     }
     if (value.type !== "SET_MODE" && value.mode) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["mode"],
-        message: "mode is only valid for SET_MODE",
+        message: "mode chỉ hợp lệ cho SET_MODE",
       });
     }
     if (!value.type.startsWith("CLOSE") && value.closeScope) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["closeScope"],
-        message: "closeScope is only valid for close commands",
+        message: "closeScope chỉ hợp lệ cho các lệnh đóng",
       });
     }
   });
@@ -222,7 +253,7 @@ export const teamSettingsSchema = z
     agentLogRetentionDays: z.number().int().min(1).max(365),
   })
   .refine((value) => value.vpsDelayedThresholdSeconds > value.vpsOnlineThresholdSeconds, {
-    message: "Delayed threshold must be greater than online threshold",
+    message: "Ngưỡng kết nối chậm phải lớn hơn ngưỡng trực tuyến",
     path: ["vpsDelayedThresholdSeconds"],
   });
 export type TeamSettingsInput = z.infer<typeof teamSettingsSchema>;

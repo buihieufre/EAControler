@@ -8,7 +8,7 @@ import type { TradeQuery } from "@mt5/validation";
 export async function listTrades(ctx: AuthContext, query: TradeQuery) {
   const scope = await getAccessScope(ctx);
   if (query.accountId && !scope.accountIds.includes(query.accountId)) {
-    throw new NotFoundError("Account not found");
+    throw new NotFoundError("Không tìm thấy tài khoản");
   }
   const where = {
     teamId: ctx.team.id,

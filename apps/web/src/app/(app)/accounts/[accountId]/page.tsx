@@ -26,8 +26,10 @@ import {
   formatMoney,
   formatNumber,
   formatPrice,
+  orderTypeLabel,
   plClass,
   relativeTime,
+  sideLabel,
 } from "@/lib/client/format";
 import type { AccountDetail } from "@/lib/client/types";
 
@@ -52,7 +54,7 @@ export default function AccountDetailPage() {
   if (query.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Account" backHref="/accounts" />
+        <PageHeader title="Tài khoản" backHref="/accounts" />
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       </div>
     );
@@ -63,15 +65,15 @@ export default function AccountDetailPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Account ${account.login}`}
+        title={`Tài khoản ${account.login}`}
         backHref="/accounts"
-        backLabel="All accounts"
+        backLabel="Tất cả tài khoản"
         description={
           <span className="flex flex-wrap items-center gap-2">
             <span>
               {account.broker} · {account.server} · {account.currency} · 1:{account.leverage}
             </span>
-            <span>· Updated {relativeTime(account.lastUpdateAt)}</span>
+            <span>· Cập nhật {relativeTime(account.lastUpdateAt)}</span>
           </span>
         }
         actions={
@@ -82,14 +84,14 @@ export default function AccountDetailPage() {
             disabled={query.isFetching}
           >
             <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-            Refresh
+            Làm mới
           </Button>
         }
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Balance"
+          label="Số dư"
           value={formatMoney(account.balance, account.currency)}
           hint={`Margin ${formatMoney(account.margin, account.currency, { compact: true })}`}
           icon={Wallet}
@@ -101,30 +103,30 @@ export default function AccountDetailPage() {
           icon={Activity}
         />
         <StatCard
-          label="Floating P&L"
+          label="Lãi/lỗ thả nổi"
           value={
             <span className={plClass(account.floatingPl)}>
               {formatMoney(account.floatingPl, account.currency, { signed: true })}
             </span>
           }
-          hint={`${account.positions.length} open position(s)`}
+          hint={`${account.positions.length} vị thế đang mở`}
           icon={Activity}
           tone={account.floatingPl >= 0 ? "success" : "destructive"}
         />
         <StatCard
-          label="Bots"
+          label="Bot"
           value={account.bots.length}
-          hint={`${account.recentTrades.length} recent closed trade(s)`}
+          hint={`${account.recentTrades.length} lệnh đã đóng gần đây`}
           icon={BotIcon}
         />
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Effective capabilities</CardTitle>
+          <CardTitle>Quyền hiệu lực</CardTitle>
           <CardDescription>
-            These are your permissions on this account after role rules are applied. Every command
-            is checked against this list on the server.
+            Đây là quyền của bạn trên tài khoản này sau khi áp quy tắc theo vai trò. Mọi lệnh đều
+            được kiểm tra theo danh sách này ở server.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-1.5">
@@ -138,21 +140,21 @@ export default function AccountDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Bots on this account</CardTitle>
-          <CardDescription>Each bot is bound to a symbol and a unique magic number.</CardDescription>
+          <CardTitle>Bot trên tài khoản này</CardTitle>
+          <CardDescription>Mỗi bot gắn với một ký hiệu và một magic number duy nhất.</CardDescription>
         </CardHeader>
         <CardContent className="px-0 pb-0">
           {account.bots.length === 0 ? (
             <div className="px-5 pb-5">
-              <EmptyState icon={BotIcon} title="No bots" description="No bot is configured for this account." />
+              <EmptyState icon={BotIcon} title="Chưa có bot" description="Chưa cấu hình bot nào cho tài khoản này." />
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>State</TableHead>
+                  <TableHead>Tên</TableHead>
+                  <TableHead>Ký hiệu</TableHead>
+                  <TableHead>Trạng thái</TableHead>
                   <TableHead className="text-right">Magic</TableHead>
                 </TableRow>
               </TableHeader>
@@ -180,24 +182,24 @@ export default function AccountDetailPage() {
       <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Open positions</CardTitle>
-            <CardDescription>Snapshot from the most recent agent report.</CardDescription>
+            <CardTitle>Vị thế đang mở</CardTitle>
+            <CardDescription>Snapshot từ báo cáo mới nhất của agent.</CardDescription>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             {account.positions.length === 0 ? (
               <div className="px-5 pb-5">
-                <EmptyState title="No open positions" description="This account has no open exposure." />
+                <EmptyState title="Không có vị thế đang mở" description="Tài khoản này không có vị thế mở." />
               </div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Ticket</TableHead>
-                    <TableHead>Symbol</TableHead>
-                    <TableHead>Side</TableHead>
-                    <TableHead className="text-right">Volume</TableHead>
-                    <TableHead className="text-right">Open</TableHead>
-                    <TableHead className="text-right">Now</TableHead>
+                    <TableHead>Mã lệnh</TableHead>
+                    <TableHead>Ký hiệu</TableHead>
+                    <TableHead>Chiều</TableHead>
+                    <TableHead className="text-right">Khối lượng</TableHead>
+                    <TableHead className="text-right">Giá mở</TableHead>
+                    <TableHead className="text-right">Hiện tại</TableHead>
                     <TableHead className="text-right">P&L</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -208,7 +210,7 @@ export default function AccountDetailPage() {
                       <TableCell className="font-medium">{position.symbol}</TableCell>
                       <TableCell>
                         <Badge variant={position.side === "BUY" ? "success" : "destructive"}>
-                          {position.side}
+                          {sideLabel(position.side)}
                         </Badge>
                       </TableCell>
                       <TableCell className="numeric text-right">{formatNumber(position.volume)}</TableCell>
@@ -227,23 +229,23 @@ export default function AccountDetailPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Pending orders</CardTitle>
-            <CardDescription>Working orders reported by the terminal.</CardDescription>
+            <CardTitle>Lệnh chờ</CardTitle>
+            <CardDescription>Các lệnh chờ do terminal báo cáo.</CardDescription>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             {account.pendingOrders.length === 0 ? (
               <div className="px-5 pb-5">
-                <EmptyState title="No pending orders" />
+                <EmptyState title="Không có lệnh chờ" />
               </div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Ticket</TableHead>
-                    <TableHead>Symbol</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead className="text-right">Volume</TableHead>
-                    <TableHead className="text-right">Price</TableHead>
+                    <TableHead>Mã lệnh</TableHead>
+                    <TableHead>Ký hiệu</TableHead>
+                    <TableHead>Loại</TableHead>
+                    <TableHead className="text-right">Khối lượng</TableHead>
+                    <TableHead className="text-right">Giá</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -251,7 +253,7 @@ export default function AccountDetailPage() {
                     <TableRow key={order.id}>
                       <TableCell className="numeric font-mono text-xs">{order.ticket}</TableCell>
                       <TableCell>{order.symbol}</TableCell>
-                      <TableCell className="text-xs">{order.orderType.replaceAll("_", " ")}</TableCell>
+                      <TableCell className="text-xs">{orderTypeLabel(order.orderType).replaceAll("_", " ")}</TableCell>
                       <TableCell className="numeric text-right">{formatNumber(order.volume)}</TableCell>
                       <TableCell className="numeric text-right">{formatPrice(order.price)}</TableCell>
                     </TableRow>
@@ -265,24 +267,24 @@ export default function AccountDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Recent closed trades</CardTitle>
+          <CardTitle>Lệnh đã đóng gần đây</CardTitle>
         </CardHeader>
         <CardContent className="px-0 pb-0">
           {account.recentTrades.length === 0 ? (
             <div className="px-5 pb-5">
-              <EmptyState title="No closed trades" />
+              <EmptyState title="Không có lệnh đã đóng" />
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Ticket</TableHead>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>Side</TableHead>
-                  <TableHead className="text-right">Volume</TableHead>
-                  <TableHead className="text-right">Profit</TableHead>
+                  <TableHead>Mã lệnh</TableHead>
+                  <TableHead>Ký hiệu</TableHead>
+                  <TableHead>Chiều</TableHead>
+                  <TableHead className="text-right">Khối lượng</TableHead>
+                  <TableHead className="text-right">Lãi/lỗ</TableHead>
                   <TableHead>Bot</TableHead>
-                  <TableHead className="text-right">Closed</TableHead>
+                  <TableHead className="text-right">Thời gian đóng</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -291,7 +293,7 @@ export default function AccountDetailPage() {
                     <TableCell className="numeric font-mono text-xs">{trade.ticket}</TableCell>
                     <TableCell>{trade.symbol}</TableCell>
                     <TableCell>
-                      <Badge variant={trade.side === "BUY" ? "success" : "destructive"}>{trade.side}</Badge>
+                      <Badge variant={trade.side === "BUY" ? "success" : "destructive"}>{sideLabel(trade.side)}</Badge>
                     </TableCell>
                     <TableCell className="numeric text-right">{formatNumber(trade.volume)}</TableCell>
                     <TableCell className={`numeric text-right ${plClass(trade.profit)}`}>

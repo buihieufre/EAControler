@@ -29,7 +29,7 @@ export function EmptyState({
 }
 
 export function ErrorState({
-  title = "Could not load this view",
+  title = "Không tải được trang này",
   message,
   onRetry,
 }: {
@@ -48,7 +48,7 @@ export function ErrorState({
       </div>
       {onRetry ? (
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Try again
+          Thử lại
         </Button>
       ) : null}
     </div>

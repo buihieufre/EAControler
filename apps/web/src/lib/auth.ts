@@ -181,18 +181,18 @@ export async function verifyCsrf(request: Request, csrfHash: string): Promise<vo
   const cookieToken = store.get(CSRF_COOKIE)?.value;
 
   if (!headerToken || !cookieToken || !constantTimeEqual(headerToken, cookieToken)) {
-    throw new ForbiddenError("CSRF validation failed");
+    throw new ForbiddenError("Xác thực CSRF thất bại");
   }
   if (!constantTimeEqual(hashSecret(headerToken), csrfHash)) {
-    throw new ForbiddenError("CSRF validation failed");
+    throw new ForbiddenError("Xác thực CSRF thất bại");
   }
 
   const verdict = evaluateOrigin(request);
   if (verdict === "invalid") {
-    throw new ForbiddenError("Invalid origin");
+    throw new ForbiddenError("Origin không hợp lệ");
   }
   if (verdict === "cross-origin") {
-    throw new ForbiddenError("Cross-origin request rejected");
+    throw new ForbiddenError("Yêu cầu khác origin bị từ chối");
   }
 }
 
@@ -202,7 +202,7 @@ export async function switchTeam(ctx: AuthContext, teamId: string): Promise<void
     include: { team: { select: { deletedAt: true } } },
   });
   if (!membership || membership.team.deletedAt) {
-    throw new ForbiddenError("You are not a member of that team");
+    throw new ForbiddenError("Bạn không phải thành viên của team đó");
   }
   const store = await cookies();
   const secure = getEnv().COOKIE_SECURE || getEnv().NODE_ENV === "production";

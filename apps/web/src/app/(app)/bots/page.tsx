@@ -28,7 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { apiGet, errorMessage } from "@/lib/client/api";
-import { formatMoney, plClass, relativeTime } from "@/lib/client/format";
+import { botStateLabel, formatMoney, plClass, relativeTime } from "@/lib/client/format";
 import { useDebounced, useMe } from "@/lib/client/hooks";
 import type { BotListItem, Paginated } from "@/lib/client/types";
 
@@ -55,8 +55,8 @@ export default function BotsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Bots"
-        description="Each bot is one symbol and magic number on one account, running on one terminal. Desired state is intent; actual state comes from the EA heartbeat."
+        title="Bot"
+        description="Mỗi bot là một ký hiệu và một magic number trên một tài khoản, chạy trên một terminal. Trạng thái mong muốn là ý định; trạng thái thực tế đến từ heartbeat của EA."
         actions={
           <>
             <Button
@@ -66,7 +66,7 @@ export default function BotsPage() {
               disabled={query.isFetching}
             >
               <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-              Refresh
+              Làm mới
             </Button>
             {me.data?.role === "ADMIN" ? <CreateBotDialog /> : null}
           </>
@@ -84,7 +84,7 @@ export default function BotsPage() {
                   setSearch(event.target.value);
                   setPage(1);
                 }}
-                placeholder="Search name, strategy or symbol…"
+                placeholder="Tìm tên, strategy hoặc ký hiệu…"
                 className="pl-8"
               />
             </div>
@@ -96,20 +96,20 @@ export default function BotsPage() {
               }}
             >
               <SelectTrigger className="w-full sm:w-44">
-                <SelectValue placeholder="State" />
+                <SelectValue placeholder="Trạng thái" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All states</SelectItem>
-                <SelectItem value="RUNNING">Running</SelectItem>
-                <SelectItem value="PAUSED">Paused</SelectItem>
-                <SelectItem value="STOPPED">Stopped</SelectItem>
-                <SelectItem value="CLOSING">Closing</SelectItem>
-                <SelectItem value="ERROR">Error</SelectItem>
-                <SelectItem value="OFFLINE">Offline</SelectItem>
+                <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
+                <SelectItem value="RUNNING">Đang chạy</SelectItem>
+                <SelectItem value="PAUSED">Tạm dừng</SelectItem>
+                <SelectItem value="STOPPED">Đã dừng</SelectItem>
+                <SelectItem value="CLOSING">Đang đóng lệnh</SelectItem>
+                <SelectItem value="ERROR">Lỗi</SelectItem>
+                <SelectItem value="OFFLINE">Ngoại tuyến</SelectItem>
               </SelectContent>
             </Select>
             <span className="numeric ml-auto text-xs text-muted-foreground">
-              {query.data ? `${query.data.total} bot(s)` : null}
+              {query.data ? `${query.data.total} bot` : null}
             </span>
           </div>
 
@@ -120,11 +120,11 @@ export default function BotsPage() {
           ) : query.data.items.length === 0 ? (
             <EmptyState
               icon={BotIcon}
-              title="No bots"
+              title="Chưa có bot"
               description={
                 me.data?.role === "ADMIN"
-                  ? "Create a bot, then attach the bridge EA on the terminal with the generated bot key."
-                  : "No bots exist on the accounts you can access."
+                  ? "Tạo bot, rồi gắn EA cầu nối lên terminal bằng bot key được tạo."
+                  : "Không có bot nào trên các tài khoản bạn truy cập được."
               }
             />
           ) : (
@@ -133,14 +133,14 @@ export default function BotsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Bot</TableHead>
-                    <TableHead>Account</TableHead>
-                    <TableHead>Symbol / magic</TableHead>
+                    <TableHead>Tài khoản</TableHead>
+                    <TableHead>Ký hiệu / magic</TableHead>
                     <TableHead>Terminal</TableHead>
-                    <TableHead>State</TableHead>
-                    <TableHead className="text-right">Floating</TableHead>
-                    <TableHead className="text-right">Today</TableHead>
+                    <TableHead>Trạng thái</TableHead>
+                    <TableHead className="text-right">Thả nổi</TableHead>
+                    <TableHead className="text-right">Hôm nay</TableHead>
                     <TableHead>Heartbeat</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="text-right">Thao tác</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -169,7 +169,7 @@ export default function BotsPage() {
                       <TableCell>
                         <StatusBadge status={bot.actualState} />
                         <div className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-                          Desired: {bot.desiredState}
+                          Mong muốn: {botStateLabel(bot.desiredState)}
                         </div>
                       </TableCell>
                       <TableCell className={`numeric text-right ${plClass(bot.floatingPl)}`}>
@@ -190,7 +190,7 @@ export default function BotsPage() {
                         <Button asChild variant="ghost" size="sm">
                           <Link href={`/bots/${bot.id}`}>
                             <Eye />
-                            Open
+                            Mở
                           </Link>
                         </Button>
                       </TableCell>

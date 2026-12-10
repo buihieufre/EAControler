@@ -51,13 +51,13 @@ export default function VpsDetailPage() {
   async function revokeAgent() {
     await apiPost(`/vps/${vpsId}/revoke-agent`);
     await queryClient.invalidateQueries({ queryKey: ["vps"] });
-    toast.success("Agent revoked", { description: "The agent token can no longer connect." });
+    toast.success("Đã thu hồi agent", { description: "Token của agent không kết nối được nữa." });
   }
 
   async function deleteVps() {
     await apiDelete(`/vps/${vpsId}`);
     await queryClient.invalidateQueries({ queryKey: ["vps"] });
-    toast.success("VPS removed");
+    toast.success("Đã xoá VPS");
     router.push("/vps");
   }
 
@@ -87,12 +87,12 @@ export default function VpsDetailPage() {
       <PageHeader
         title={vps.name}
         backHref="/vps"
-        backLabel="All VPS servers"
+        backLabel="Tất cả VPS"
         description={
           <span className="flex flex-wrap items-center gap-2">
             <StatusBadge status={vps.status} />
-            <span>{vps.hostname ?? "No hostname"}</span>
-            <span>· Last seen {relativeTime(vps.lastSeenAt)}</span>
+            <span>{vps.hostname ?? "Chưa có hostname"}</span>
+            <span>· Hoạt động {relativeTime(vps.lastSeenAt)}</span>
           </span>
         }
         actions={
@@ -104,7 +104,7 @@ export default function VpsDetailPage() {
               disabled={query.isFetching}
             >
               <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-              Refresh
+              Làm mới
             </Button>
             {isAdmin ? (
               <>
@@ -114,12 +114,12 @@ export default function VpsDetailPage() {
                     trigger={
                       <Button variant="outline" size="sm">
                         <ShieldOff />
-                        Revoke agent
+                        Thu hồi agent
                       </Button>
                     }
-                    title="Revoke this agent?"
-                    description="The agent credential stops working immediately. The VPS and its terminals remain in the platform. Re-enrollment is required to reconnect."
-                    confirmLabel="Revoke agent"
+                    title="Thu hồi agent này?"
+                    description="Thông tin đăng nhập của agent ngừng hoạt động ngay. VPS và các terminal vẫn còn trên nền tảng. Cần enrol lại để kết nối."
+                    confirmLabel="Thu hồi agent"
                     destructive
                     onConfirm={revokeAgent}
                   />
@@ -128,12 +128,12 @@ export default function VpsDetailPage() {
                   trigger={
                     <Button variant="outline" size="sm" className="text-red-400">
                       <Trash2 />
-                      Delete
+                      Xoá
                     </Button>
                   }
-                  title="Delete this VPS?"
-                  description="The VPS is soft-deleted, its agent is revoked, and it is removed from operational views. Historical commands and audit records are retained."
-                  confirmLabel="Delete VPS"
+                  title="Xoá VPS này?"
+                  description="VPS bị xoá mềm, agent bị thu hồi và bị loại khỏi các màn hình vận hành. Lịch sử lệnh và nhật ký vẫn được giữ."
+                  confirmLabel="Xoá VPS"
                   destructive
                   onConfirm={deleteVps}
                 />
@@ -146,27 +146,27 @@ export default function VpsDetailPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Agent"
-          value={vps.agent ? (vps.agent.status === "ACTIVE" ? "Active" : vps.agent.status) : "Not enrolled"}
-          hint={vps.agent?.version ? `Version ${vps.agent.version}` : "No agent has enrolled yet"}
+          value={vps.agent ? (vps.agent.status === "ACTIVE" ? "Hoạt động" : vps.agent.status) : "Chưa enrol"}
+          hint={vps.agent?.version ? `Phiên bản ${vps.agent.version}` : "Chưa có agent nào enrol"}
           icon={KeyRound}
           tone={vps.agent?.status === "ACTIVE" ? "success" : "warning"}
         />
         <StatCard
-          label="Terminals"
+          label="Terminal"
           value={vps.terminals.length}
-          hint={`${vps.terminals.filter((terminal) => terminal.status === "ONLINE").length} online`}
+          hint={`${vps.terminals.filter((terminal) => terminal.status === "ONLINE").length} trực tuyến`}
           icon={Terminal}
         />
         <StatCard
           label="CPU"
           value={vps.cpuPercent === null ? "—" : `${formatNumber(vps.cpuPercent, 1)}%`}
-          hint={vps.os ?? "OS not reported"}
+          hint={vps.os ?? "Chưa báo cáo OS"}
           icon={Cpu}
         />
         <StatCard
-          label="Memory"
+          label="Bộ nhớ"
           value={vps.memoryPercent === null ? "—" : `${formatNumber(vps.memoryPercent, 1)}%`}
-          hint={vps.agent?.lastIp ?? "No IP recorded"}
+          hint={vps.agent?.lastIp ?? "Chưa ghi IP"}
           icon={MemoryStick}
         />
       </div>
@@ -174,26 +174,26 @@ export default function VpsDetailPage() {
       <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Agent details</CardTitle>
-            <CardDescription>Outbound connection metadata and enrollment state.</CardDescription>
+            <CardTitle>Chi tiết agent</CardTitle>
+            <CardDescription>Thông tin kết nối ra ngoài và trạng thái enrol.</CardDescription>
           </CardHeader>
           <CardContent>
             {vps.agent ? (
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <Detail label="Agent name" value={vps.agent.name} />
-                <Detail label="Status" value={<StatusBadge status={vps.agent.status} />} />
-                <Detail label="Version" value={vps.agent.version ?? "—"} />
+                <Detail label="Tên agent" value={vps.agent.name} />
+                <Detail label="Trạng thái" value={<StatusBadge status={vps.agent.status} />} />
+                <Detail label="Phiên bản" value={vps.agent.version ?? "—"} />
                 <Detail label="Protocol" value={vps.agent.protocolVersion ? `v${vps.agent.protocolVersion}` : "—"} />
-                <Detail label="Last IP" value={vps.agent.lastIp ?? "—"} />
-                <Detail label="Last heartbeat" value={relativeTime(vps.agent.lastSeenAt)} />
-                <Detail label="Enrolled" value={formatDate(vps.agent.enrolledAt)} />
-                <Detail label="Revoked" value={vps.agent.revokedAt ? formatDate(vps.agent.revokedAt) : "—"} />
+                <Detail label="IP gần nhất" value={vps.agent.lastIp ?? "—"} />
+                <Detail label="Heartbeat cuối" value={relativeTime(vps.agent.lastSeenAt)} />
+                <Detail label="Enrol lúc" value={formatDate(vps.agent.enrolledAt)} />
+                <Detail label="Thu hồi lúc" value={vps.agent.revokedAt ? formatDate(vps.agent.revokedAt) : "—"} />
               </dl>
             ) : (
               <EmptyState
                 icon={ServerOff}
-                title="No agent enrolled"
-                description="Generate an enrollment token and run the agent on this VPS."
+                title="Chưa enrol agent"
+                description="Tạo token enrol và chạy agent trên VPS này."
               />
             )}
           </CardContent>
@@ -201,15 +201,15 @@ export default function VpsDetailPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>VPS notes</CardTitle>
-            <CardDescription>Created {formatDate(vps.createdAt)}</CardDescription>
+            <CardTitle>Ghi chú VPS</CardTitle>
+            <CardDescription>Tạo lúc {formatDate(vps.createdAt)}</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-              {vps.notes?.trim() || "No notes have been added."}
+              {vps.notes?.trim() || "Chưa thêm ghi chú."}
             </p>
             <div className="mt-4 space-y-1 text-xs text-muted-foreground">
-              <p>OS: {vps.os ?? "not reported"}</p>
+              <p>OS: {vps.os ?? "chưa báo cáo"}</p>
               <p>VPS ID: <span className="font-mono">{vps.id}</span></p>
             </div>
           </CardContent>
@@ -218,10 +218,10 @@ export default function VpsDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Terminals on this VPS</CardTitle>
+          <CardTitle>Terminal trên VPS này</CardTitle>
           <CardDescription>
-            Discovered by the agent. A terminal becomes usable after it is approved or linked to an
-            account.
+            Do agent phát hiện. Một terminal dùng được sau khi được duyệt hoặc gắn với một tài
+            khoản.
           </CardDescription>
         </CardHeader>
         <CardContent className="px-0 pb-0">
@@ -229,8 +229,8 @@ export default function VpsDetailPage() {
             <div className="px-5 pb-5">
               <EmptyState
                 icon={Terminal}
-                title="No terminals discovered"
-                description="The agent scans known install locations and reports what it finds."
+                title="Chưa phát hiện terminal nào"
+                description="Agent quét các vị trí cài đặt đã biết và báo cáo những gì tìm thấy."
               />
             </div>
           ) : (
@@ -238,11 +238,11 @@ export default function VpsDetailPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Terminal key</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Account</TableHead>
-                  <TableHead>Version</TableHead>
-                  <TableHead className="text-right">Bots</TableHead>
-                  <TableHead>Last seen</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead>Tài khoản</TableHead>
+                  <TableHead>Phiên bản</TableHead>
+                  <TableHead className="text-right">Bot</TableHead>
+                  <TableHead>Hoạt động gần nhất</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -259,7 +259,7 @@ export default function VpsDetailPage() {
                           <div className="text-muted-foreground">{terminal.currentAccount.server}</div>
                         </>
                       ) : (
-                        <span className="text-muted-foreground">None</span>
+                        <span className="text-muted-foreground">Không có</span>
                       )}
                     </TableCell>
                     <TableCell className="numeric text-xs">{terminal.version ?? "—"}</TableCell>
@@ -278,12 +278,12 @@ export default function VpsDetailPage() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Recent commands</CardTitle>
-            <CardDescription>Commands routed through this VPS.</CardDescription>
+            <CardTitle>Lệnh gần đây</CardTitle>
+            <CardDescription>Các lệnh đi qua VPS này.</CardDescription>
           </CardHeader>
           <CardContent>
             {vps.recentCommands.length === 0 ? (
-              <EmptyState title="No commands yet" description="Commands issued to bots on this VPS appear here." />
+              <EmptyState title="Chưa có lệnh nào" description="Các lệnh gửi tới bot trên VPS này sẽ hiển thị ở đây." />
             ) : (
               <ul className="space-y-2">
                 {vps.recentCommands.map((command) => (
@@ -308,12 +308,12 @@ export default function VpsDetailPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent agent logs</CardTitle>
-            <CardDescription>Warnings and errors reported by the agent.</CardDescription>
+            <CardTitle>Nhật ký agent gần đây</CardTitle>
+            <CardDescription>Cảnh báo và lỗi do agent báo cáo.</CardDescription>
           </CardHeader>
           <CardContent>
             {vps.logs.length === 0 ? (
-              <EmptyState title="No logs" description="Agent diagnostics will appear here." />
+              <EmptyState title="Không có nhật ký" description="Chẩn đoán của agent sẽ hiển thị ở đây." />
             ) : null}
             {vps.logs.length > 0 ? (
               <ul className="max-h-72 space-y-2 overflow-y-auto pr-1 scrollbar-thin">

@@ -25,38 +25,38 @@ export class ApiError extends Error {
 }
 
 export class UnauthenticatedError extends ApiError {
-  constructor(message = "Authentication required") {
+  constructor(message = "Cần đăng nhập") {
     super(401, "UNAUTHENTICATED", message);
   }
 }
 
 /** 404 is used for resources outside the caller's scope to avoid leaking existence. */
 export class NotFoundError extends ApiError {
-  constructor(message = "Not found") {
+  constructor(message = "Không tìm thấy") {
     super(404, "NOT_FOUND", message);
   }
 }
 
 export class ForbiddenError extends ApiError {
-  constructor(message = "You do not have permission to perform this action") {
+  constructor(message = "Bạn không có quyền thực hiện thao tác này") {
     super(403, "FORBIDDEN", message);
   }
 }
 
 export class ValidationError extends ApiError {
-  constructor(message = "Invalid input", details?: unknown) {
+  constructor(message = "Dữ liệu không hợp lệ", details?: unknown) {
     super(422, "VALIDATION_ERROR", message, details);
   }
 }
 
 export class ConflictError extends ApiError {
-  constructor(message = "Conflict") {
+  constructor(message = "Xung đột") {
     super(409, "CONFLICT", message);
   }
 }
 
 export class RateLimitError extends ApiError {
   constructor(retryAfterSeconds: number) {
-    super(429, "RATE_LIMITED", "Too many requests. Try again later.", { retryAfterSeconds });
+    super(429, "RATE_LIMITED", "Quá nhiều yêu cầu. Vui lòng thử lại sau.", { retryAfterSeconds });
   }
 }

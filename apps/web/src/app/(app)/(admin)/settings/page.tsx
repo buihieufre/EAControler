@@ -43,8 +43,8 @@ export default function SettingsPage() {
       await apiPut("/settings", values);
       await queryClient.invalidateQueries({ queryKey: ["settings"] });
       reset(values);
-      toast.success("Settings saved", {
-        description: "Agents and the gateway receive the updated thresholds on their next cycle.",
+      toast.success("Đã lưu cài đặt", {
+        description: "Agent và gateway nhận ngưỡng mới ở chu kỳ tiếp theo.",
       });
     } catch (error) {
       setError("root", { message: errorMessage(error) });
@@ -54,7 +54,7 @@ export default function SettingsPage() {
   if (query.isPending) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Settings" />
+        <PageHeader title="Cài đặt" />
         <LoadingRows rows={6} cols={2} />
       </div>
     );
@@ -63,7 +63,7 @@ export default function SettingsPage() {
   if (query.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Settings" />
+        <PageHeader title="Cài đặt" />
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       </div>
     );
@@ -72,23 +72,23 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Team settings"
-        description="Operational thresholds and retention for this team. Values are stored in PostgreSQL and are the source of truth for the web app and gateway."
+        title="Cài đặt nhóm"
+        description="Ngưỡng vận hành và thời gian lưu trữ cho nhóm này. Giá trị lưu trong PostgreSQL và là nguồn sự thật cho web app + gateway."
       />
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <Card>
           <CardHeader>
-            <CardTitle>Health thresholds</CardTitle>
+            <CardTitle>Ngưỡng trạng thái</CardTitle>
             <CardDescription>
-              Status is derived from the last heartbeat. Online is within the first threshold,
-              delayed within the second, and offline after that.
+              Trạng thái suy từ heartbeat gần nhất. Trực tuyến trong ngưỡng đầu, kết nối chậm trong
+              ngưỡng thứ hai, sau đó là ngoại tuyến.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="VPS online threshold (seconds)"
-              hint="5 – 600. A VPS with a heartbeat inside this window is Online."
+              label="Ngưỡng VPS trực tuyến (giây)"
+              hint="5 – 600. VPS có heartbeat trong khoảng này là Trực tuyến."
               error={errors.vpsOnlineThresholdSeconds?.message}
             >
               <Input
@@ -99,8 +99,8 @@ export default function SettingsPage() {
               />
             </Field>
             <Field
-              label="VPS delayed threshold (seconds)"
-              hint="10 – 3600 and greater than the online threshold."
+              label="Ngưỡng VPS kết nối chậm (giây)"
+              hint="10 – 3600 và lớn hơn ngưỡng trực tuyến."
               error={errors.vpsDelayedThresholdSeconds?.message}
             >
               <Input
@@ -115,16 +115,16 @@ export default function SettingsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Heartbeat cadence</CardTitle>
+            <CardTitle>Nhịp heartbeat</CardTitle>
             <CardDescription>
-              Requested intervals are sent to the agent and EA. They take effect on the next
-              heartbeat cycle, not by reconnecting.
+              Khoảng thời gian yêu cầu được gửi tới agent và EA. Áp dụng ở chu kỳ heartbeat tiếp
+              theo, không cần kết nối lại.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="Agent heartbeat interval (seconds)"
-              hint="5 – 300. How often the agent reports VPS and terminal state."
+              label="Chu kỳ heartbeat của agent (giây)"
+              hint="5 – 300. Agent báo cáo trạng thái VPS và terminal bao lâu một lần."
               error={errors.agentHeartbeatIntervalSeconds?.message}
             >
               <Input
@@ -135,8 +135,8 @@ export default function SettingsPage() {
               />
             </Field>
             <Field
-              label="Bot heartbeat interval (seconds)"
-              hint="5 – 300. How often the EA reports state, positions and configuration version."
+              label="Chu kỳ heartbeat của bot (giây)"
+              hint="5 – 300. EA báo cáo trạng thái, vị thế và phiên bản cấu hình bao lâu một lần."
               error={errors.botHeartbeatIntervalSeconds?.message}
             >
               <Input
@@ -151,16 +151,16 @@ export default function SettingsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Retention</CardTitle>
+            <CardTitle>Lưu trữ</CardTitle>
             <CardDescription>
-              Cleanup runs in the gateway. Lowering retention deletes older telemetry on the next
-              sweep; it does not affect commands, trades or audit records.
+              Dọn dẹp chạy trong gateway. Giảm thời gian lưu sẽ xoá telemetry cũ ở lượt quét tiếp
+              theo; không ảnh hưởng lệnh, lịch sử lệnh hay nhật ký.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="Telemetry retention (days)"
-              hint="1 – 365. Position and pending-order snapshots older than this are removed."
+              label="Lưu telemetry (ngày)"
+              hint="1 – 365. Snapshot vị thế và lệnh chờ cũ hơn sẽ bị xoá."
               error={errors.telemetryRetentionDays?.message}
             >
               <Input
@@ -171,8 +171,8 @@ export default function SettingsPage() {
               />
             </Field>
             <Field
-              label="Agent log retention (days)"
-              hint="1 – 365. Older agent logs are removed by the cleanup sweeper."
+              label="Lưu nhật ký agent (ngày)"
+              hint="1 – 365. Nhật ký agent cũ hơn bị bộ dọn dẹp xoá."
               error={errors.agentLogRetentionDays?.message}
             >
               <Input
@@ -194,11 +194,11 @@ export default function SettingsPage() {
         <div className="flex items-center justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => reset(query.data)} disabled={!isDirty || isSubmitting}>
             <Settings2 />
-            Reset
+            Đặt lại
           </Button>
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="animate-spin" /> : <Save />}
-            Save settings
+            Lưu cài đặt
           </Button>
         </div>
       </form>

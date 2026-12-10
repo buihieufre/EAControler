@@ -18,7 +18,7 @@ export function ConfirmDialog({
   trigger,
   title,
   description,
-  confirmLabel = "Confirm",
+  confirmLabel = "Xác nhận",
   destructive = false,
   onConfirm,
 }: {
@@ -61,9 +61,9 @@ export function ConfirmDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>Huỷ</AlertDialogCancel>
           <Button variant={destructive ? "destructive" : "default"} onClick={handleConfirm} disabled={pending}>
-            {pending ? "Working…" : confirmLabel}
+            {pending ? "Đang xử lý…" : confirmLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

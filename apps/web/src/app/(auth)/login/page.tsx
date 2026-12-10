@@ -5,23 +5,23 @@ import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Sign in" };
+export const metadata = { title: "Đăng nhập" };
 
 const FEATURES = [
   {
     icon: Activity,
-    title: "Live fleet visibility",
-    body: "VPS health, terminals, accounts and bot state in one operational view.",
+    title: "Giám sát toàn bộ hệ thống trực tiếp",
+    body: "Tình trạng VPS, terminals, tài khoản và trạng thái bot trong một màn hình vận hành.",
   },
   {
     icon: TerminalSquare,
-    title: "Verified command delivery",
-    body: "Commands are tracked end-to-end. Success is reported only after the EA verifies it.",
+    title: "Xác minh lệnh đã gửi",
+    body: "Mỗi lệnh được theo dõi từ đầu đến cuối. Chỉ báo thành công sau khi EA xác nhận thực thi xong.",
   },
   {
     icon: Lock,
-    title: "Scoped by account",
-    body: "Every action is enforced server-side against per-account capabilities.",
+    title: "Phân quyền theo tài khoản",
+    body: "Mọi thao tác đều được kiểm tra ở server theo quyền riêng của từng tài khoản.",
   },
 ];
 
@@ -52,18 +52,17 @@ export default async function LoginPage({
             </span>
             <div>
               <p className="text-sm font-semibold tracking-wide">MT5 Control</p>
-              <p className="text-xs text-muted-foreground">Internal bot management platform</p>
+              <p className="text-xs text-muted-foreground">Nền tảng quản lý bot nội bộ</p>
             </div>
           </div>
 
           <div className="mt-20 max-w-lg space-y-4">
             <h1 className="text-3xl font-semibold leading-tight tracking-tight">
-              Operate your MT5 fleet with evidence, not assumptions.
+              Vận hành hệ thống MT5 bằng số liệu thật, không phỏng đoán.
             </h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              PostgreSQL is the source of truth. The gateway only notifies; every screen reads
-              authoritative state. Commands leave an auditable trail from request to verified
-              completion.
+              PostgreSQL là nguồn sự thật. Gateway chỉ thông báo; mọi màn hình đều đọc trạng thái
+              chuẩn. Mỗi lệnh để lại dấu vết kiểm chứng được từ lúc gửi tới khi hoàn thành.
             </p>
           </div>
 
@@ -84,7 +83,7 @@ export default async function LoginPage({
 
         <div className="relative flex items-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="h-4 w-4" />
-          Access is restricted to authorised team members. Sessions are audited.
+          Chỉ thành viên được uỷ quyền mới truy cập được. Phiên đăng nhập đều được ghi nhật ký.
         </div>
       </div>
 
@@ -99,15 +98,15 @@ export default async function LoginPage({
             </div>
           </div>
           <div className="space-y-1.5">
-            <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
+            <h2 className="text-2xl font-semibold tracking-tight">Đăng nhập</h2>
             <p className="text-sm text-muted-foreground">
-              Use the account provided by your platform administrator.
+              Dùng tài khoản do quản trị viên hệ thống cấp.
             </p>
           </div>
           <LoginForm next={target} />
           <p className="text-xs leading-relaxed text-muted-foreground">
-            If you do not have access, contact an administrator. Repeated failed attempts are rate
-            limited.
+            Nếu chưa có tài khoản, hãy liên hệ quản trị viên. Đăng nhập sai nhiều lần sẽ bị giới
+            hạn tạm thời.
           </p>
         </div>
       </div>

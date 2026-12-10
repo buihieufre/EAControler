@@ -21,7 +21,7 @@ export function Pagination({
   return (
     <div className="flex flex-col gap-2 border-t border-border/60 px-1 pt-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
       <span className="numeric">
-        Showing {formatNumber(from, 0)}–{formatNumber(to, 0)} of {formatNumber(total, 0)}
+        Hiển thị {formatNumber(from, 0)}–{formatNumber(to, 0)} trong {formatNumber(total, 0)}
       </span>
       <div className="flex items-center gap-2">
         <Button
@@ -30,10 +30,10 @@ export function Pagination({
           disabled={disabled || page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
-          Previous
+          Trước
         </Button>
         <span className="numeric px-1">
-          Page {page} / {totalPages}
+          Trang {page} / {totalPages}
         </span>
         <Button
           variant="outline"
@@ -41,7 +41,7 @@ export function Pagination({
           disabled={disabled || page >= totalPages}
           onClick={() => onPageChange(page + 1)}
         >
-          Next
+          Tiếp
         </Button>
       </div>
     </div>

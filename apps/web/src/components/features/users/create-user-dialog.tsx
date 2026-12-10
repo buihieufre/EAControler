@@ -49,8 +49,8 @@ export function CreateUserDialog() {
     try {
       await apiPost("/users", values);
       await queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast.success("User created", {
-        description: "Grant account permissions before they can act on bots.",
+      toast.success("Đã tạo người dùng", {
+        description: "Cấp quyền tài khoản trước khi họ thao tác được với bot.",
       });
       reset();
       setOpen(false);
@@ -70,20 +70,20 @@ export function CreateUserDialog() {
       <DialogTrigger asChild>
         <Button size="sm">
           <UserPlus />
-          Add user
+          Thêm người dùng
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add team member</DialogTitle>
+          <DialogTitle>Thêm thành viên nhóm</DialogTitle>
           <DialogDescription>
-            Creates a user in this team. Passwords must be at least 12 characters. Users receive
-            only the account permissions you assign.
+            Tạo một người dùng trong nhóm này. Mật khẩu tối thiểu 12 ký tự. Người dùng chỉ nhận
+            các quyền tài khoản bạn cấp.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-2">
-            <Label htmlFor="user-name">Name</Label>
+            <Label htmlFor="user-name">Tên</Label>
             <Input id="user-name" placeholder="Alex Operator" {...register("name")} />
             {errors.name ? <p className="text-xs text-red-400">{errors.name.message}</p> : null}
           </div>
@@ -93,18 +93,18 @@ export function CreateUserDialog() {
             {errors.email ? <p className="text-xs text-red-400">{errors.email.message}</p> : null}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="user-password">Initial password</Label>
+            <Label htmlFor="user-password">Mật khẩu ban đầu</Label>
             <Input
               id="user-password"
               type="password"
               autoComplete="new-password"
-              placeholder="At least 12 characters"
+              placeholder="Tối thiểu 12 ký tự"
               {...register("password")}
             />
             {errors.password ? <p className="text-xs text-red-400">{errors.password.message}</p> : null}
           </div>
           <div className="space-y-2">
-            <Label>Role</Label>
+            <Label>Vai trò</Label>
             <Select
               value={role}
               onValueChange={(value) => setValue("role", value as CreateUserInput["role"])}
@@ -113,9 +113,9 @@ export function CreateUserDialog() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="VIEWER">Viewer — monitor only</SelectItem>
-                <SelectItem value="USER">User — acts within granted capabilities</SelectItem>
-                <SelectItem value="ADMIN">Admin — full team administration</SelectItem>
+                <SelectItem value="VIEWER">Người xem — chỉ giám sát</SelectItem>
+                <SelectItem value="USER">Người dùng — thao tác trong phạm vi quyền được cấp</SelectItem>
+                <SelectItem value="ADMIN">Quản trị viên — toàn quyền quản trị nhóm</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -126,11 +126,11 @@ export function CreateUserDialog() {
           ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isSubmitting}>
-              Cancel
+              Huỷ
             </Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : null}
-              Create user
+              Tạo người dùng
             </Button>
           </DialogFooter>
         </form>

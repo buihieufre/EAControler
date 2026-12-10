@@ -59,8 +59,8 @@ export default function AuditPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Audit log"
-        description="Every privileged action is recorded server-side with the acting user, resource and request metadata. Audit records are append-only and scoped to this team."
+        title="Nhật ký"
+        description="Mọi thao tác đặc quyền đều được ghi ở server kèm người thực hiện, tài nguyên và metadata của request. Nhật ký chỉ thêm, không sửa, và giới hạn trong nhóm này."
         actions={
           <Button
             variant="outline"
@@ -69,7 +69,7 @@ export default function AuditPage() {
             disabled={query.isFetching}
           >
             <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-            Refresh
+            Làm mới
           </Button>
         }
       />
@@ -78,7 +78,7 @@ export default function AuditPage() {
         <CardContent className="space-y-4 p-4 sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="w-full space-y-1.5 sm:w-64">
-              <Label className="text-xs text-muted-foreground">Action</Label>
+              <Label className="text-xs text-muted-foreground">Thao tác</Label>
               <Select
                 value={action}
                 onValueChange={(value) => {
@@ -87,10 +87,10 @@ export default function AuditPage() {
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="All actions" />
+                  <SelectValue placeholder="Tất cả thao tác" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All actions</SelectItem>
+                  <SelectItem value="ALL">Tất cả thao tác</SelectItem>
                   {actionsQuery.data?.map((value) => (
                     <SelectItem key={value} value={value}>
                       {value}
@@ -100,7 +100,7 @@ export default function AuditPage() {
               </Select>
             </div>
             <div className="w-full space-y-1.5 sm:w-56">
-              <Label className="text-xs text-muted-foreground">Resource type</Label>
+              <Label className="text-xs text-muted-foreground">Loại tài nguyên</Label>
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -115,7 +115,7 @@ export default function AuditPage() {
               </div>
             </div>
             <span className="numeric ml-auto text-xs text-muted-foreground">
-              {query.data ? `${query.data.total} record(s)` : null}
+              {query.data ? `${query.data.total} bản ghi` : null}
             </span>
           </div>
 
@@ -126,20 +126,20 @@ export default function AuditPage() {
           ) : query.data.items.length === 0 ? (
             <EmptyState
               icon={ScrollText}
-              title="No audit records match"
-              description="Actions such as sign-in, user and permission changes, bot creation and commands are recorded here."
+              title="Không có bản ghi nhật ký khớp"
+              description="Các thao tác như đăng nhập, đổi người dùng và phân quyền, tạo bot và lệnh đều được ghi ở đây."
             />
           ) : (
             <>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Time</TableHead>
-                    <TableHead>Action</TableHead>
-                    <TableHead>Resource</TableHead>
-                    <TableHead>Actor</TableHead>
-                    <TableHead>Source</TableHead>
-                    <TableHead>Details</TableHead>
+                    <TableHead>Thời gian</TableHead>
+                    <TableHead>Thao tác</TableHead>
+                    <TableHead>Tài nguyên</TableHead>
+                    <TableHead>Người thực hiện</TableHead>
+                    <TableHead>Nguồn</TableHead>
+                    <TableHead>Chi tiết</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -169,7 +169,7 @@ export default function AuditPage() {
                             <div className="text-muted-foreground">{item.actor.email}</div>
                           </>
                         ) : (
-                          <span className="text-muted-foreground">System</span>
+                          <span className="text-muted-foreground">Hệ thống</span>
                         )}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">

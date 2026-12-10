@@ -50,7 +50,7 @@ export function EditBotDialog({
         queryClient.invalidateQueries({ queryKey: ["bot", botId] }),
         queryClient.invalidateQueries({ queryKey: ["bots"] }),
       ]);
-      toast.success("Bot updated");
+      toast.success("Đã cập nhật bot");
       setOpen(false);
     } catch (error) {
       setError("root", { message: errorMessage(error) });
@@ -68,22 +68,22 @@ export function EditBotDialog({
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Pencil />
-          Edit
+          Sửa
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit bot</DialogTitle>
-          <DialogDescription>Rename the bot or update its strategy label. Identity fields are immutable.</DialogDescription>
+          <DialogTitle>Sửa bot</DialogTitle>
+          <DialogDescription>Đổi tên bot hoặc nhãn chiến lược. Các trường định danh không sửa được.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-2">
-            <Label htmlFor="bot-name">Name</Label>
+            <Label htmlFor="bot-name">Tên</Label>
             <Input id="bot-name" {...register("name")} />
             {errors.name ? <p className="text-xs text-red-400">{errors.name.message}</p> : null}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="bot-strategy">Strategy</Label>
+            <Label htmlFor="bot-strategy">Chiến lược</Label>
             <Input id="bot-strategy" {...register("strategy")} />
             {errors.strategy ? <p className="text-xs text-red-400">{errors.strategy.message}</p> : null}
           </div>
@@ -94,11 +94,11 @@ export function EditBotDialog({
           ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Cancel
+              Huỷ
             </Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : null}
-              Save changes
+              Lưu thay đổi
             </Button>
           </DialogFooter>
         </form>

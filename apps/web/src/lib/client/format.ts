@@ -48,7 +48,7 @@ export function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat("vi-VN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -61,7 +61,7 @@ export function formatDateShort(value: string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat("vi-VN", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -70,19 +70,52 @@ export function formatDateShort(value: string | null | undefined): string {
 }
 
 export function relativeTime(value: string | null | undefined): string {
-  if (!value) return "never";
+  if (!value) return "chưa từng";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "never";
+  if (Number.isNaN(date.getTime())) return "chưa từng";
   const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (seconds < 10) return "just now";
-  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 10) return "vừa xong";
+  if (seconds < 60) return `${seconds} giây trước`;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return `${minutes} phút trước`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return `${hours} giờ trước`;
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return `${days} ngày trước`;
   return formatDateShort(value);
+}
+
+export function botStateLabel(state: string): string {
+  switch (state) {
+    case "ONLINE":
+      return "Trực tuyến";
+    case "DELAYED":
+      return "Kết nối chậm";
+    case "RUNNING":
+      return "Đang chạy";
+    case "PAUSED":
+      return "Tạm dừng";
+    case "STOPPED":
+      return "Đã dừng";
+    case "CLOSING":
+      return "Đang đóng lệnh";
+    case "ERROR":
+      return "Lỗi";
+    case "OFFLINE":
+      return "Ngoại tuyến";
+    default:
+      return state;
+  }
+}
+
+export function sideLabel(side: string): string {
+  if (side === "BUY") return "Mua";
+  if (side === "SELL") return "Bán";
+  return side;
+}
+
+export function orderTypeLabel(type: string): string {
+  return type.replace(/^BUY/, "Mua").replace(/^SELL/, "Bán");
 }
 
 export function plClass(value: number | null | undefined): string {

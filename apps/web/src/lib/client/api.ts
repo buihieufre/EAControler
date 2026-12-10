@@ -30,11 +30,11 @@ async function toError(response: Response): Promise<ClientApiError> {
     return new ClientApiError(
       response.status,
       body.error?.code ?? `HTTP_${response.status}`,
-      body.error?.message ?? "Request failed",
+      body.error?.message ?? "Yêu cầu thất bại",
       body.error?.details,
     );
   } catch {
-    return new ClientApiError(response.status, `HTTP_${response.status}`, "Request failed");
+    return new ClientApiError(response.status, `HTTP_${response.status}`, "Yêu cầu thất bại");
   }
 }
 
@@ -92,5 +92,5 @@ export function apiDelete<T>(path: string): Promise<T> {
 export function errorMessage(error: unknown): string {
   if (error instanceof ClientApiError) return error.message;
   if (error instanceof Error) return error.message;
-  return "Something went wrong";
+  return "Đã xảy ra lỗi";
 }

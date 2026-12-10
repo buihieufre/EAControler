@@ -361,13 +361,13 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
       where: { id: input.terminalId, teamId: ctx.team.id, vps: { deletedAt: null } },
       select: { id: true },
     });
-    if (!existingTerminal) throw new NotFoundError("Terminal not found");
+    if (!existingTerminal) throw new NotFoundError("Không tìm thấy terminal");
   } else {
     const vps = await prisma.vps.findFirst({
       where: { id: input.vpsId, teamId: ctx.team.id, deletedAt: null },
       select: { id: true },
     });
-    if (!vps) throw new NotFoundError("VPS not found");
+    if (!vps) throw new NotFoundError("Không tìm thấy VPS");
   }
 
   const existingBot = await prisma.bot.findFirst({
@@ -377,7 +377,7 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
       magicNumber: input.magicNumber,
     },
   });
-  if (existingBot) throw new ConflictError("This Magic Number is already used by another bot on the account");
+  if (existingBot) throw new ConflictError("Magic Number này đã được bot khác dùng trên tài khoản");
 
   const botKey = randomToken(12);
   const result = await prisma.$transaction(async (tx) => {
@@ -453,7 +453,7 @@ export async function createBot(ctx: AuthContext, input: CreateBotInput) {
         version: 1,
         config: DEFAULT_RUNTIME_CONFIG,
         publishedAt: new Date(),
-        changeNote: "Initial default configuration",
+        changeNote: "Cấu hình mặc định ban đầu",
         createdById: ctx.user.id,
       },
     });
@@ -483,7 +483,7 @@ export async function updateBot(ctx: AuthContext, botId: string, input: UpdateBo
   const bot = await prisma.bot.findFirst({
     where: { id: botId, teamId: ctx.team.id, deletedAt: null },
   });
-  if (!bot) throw new NotFoundError("Bot not found");
+  if (!bot) throw new NotFoundError("Không tìm thấy bot");
 
   const updated = await prisma.bot.update({
     where: { id: botId },

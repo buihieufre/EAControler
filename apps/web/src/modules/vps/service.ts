@@ -219,7 +219,7 @@ export async function createVps(ctx: AuthContext, input: CreateVpsInput) {
     where: { teamId_name: { teamId: ctx.team.id, name: input.name } },
   });
   if (existing && !existing.deletedAt) {
-    throw new ConflictError("A VPS with this name already exists");
+    throw new ConflictError("Đã tồn tại VPS với tên này");
   }
   const vps = existing
     ? await prisma.vps.update({
@@ -249,13 +249,13 @@ export async function updateVps(ctx: AuthContext, vpsId: string, input: UpdateVp
   const vps = await prisma.vps.findFirst({
     where: { id: vpsId, teamId: ctx.team.id, deletedAt: null },
   });
-  if (!vps) throw new NotFoundError("VPS not found");
+  if (!vps) throw new NotFoundError("Không tìm thấy VPS");
 
   if (input.name && input.name !== vps.name) {
     const duplicate = await prisma.vps.findUnique({
       where: { teamId_name: { teamId: ctx.team.id, name: input.name } },
     });
-    if (duplicate && duplicate.id !== vpsId) throw new ConflictError("VPS name already in use");
+    if (duplicate && duplicate.id !== vpsId) throw new ConflictError("Tên VPS đã được dùng");
   }
 
   const updated = await prisma.vps.update({
@@ -276,7 +276,7 @@ export async function deleteVps(ctx: AuthContext, vpsId: string) {
     where: { id: vpsId, teamId: ctx.team.id, deletedAt: null },
     include: { agent: true },
   });
-  if (!vps) throw new NotFoundError("VPS not found");
+  if (!vps) throw new NotFoundError("Không tìm thấy VPS");
 
   const now = new Date();
   await prisma.$transaction([
@@ -295,7 +295,7 @@ export async function createEnrollmentToken(ctx: AuthContext, vpsId: string) {
   const vps = await prisma.vps.findFirst({
     where: { id: vpsId, teamId: ctx.team.id, deletedAt: null },
   });
-  if (!vps) throw new NotFoundError("VPS not found");
+  if (!vps) throw new NotFoundError("Không tìm thấy VPS");
 
   const env = getEnv();
   const token = randomToken(36);
@@ -317,7 +317,7 @@ export async function createEnrollmentToken(ctx: AuthContext, vpsId: string) {
     expiresAt: expiresAt.toISOString(),
     vpsId,
     vpsName: vps.name,
-    note: "This token is shown once. Use it with `pnpm agent enroll` on the Windows VPS.",
+    note: "Token này chỉ hiển thị một lần. Dùng với `pnpm agent enroll` trên VPS Windows.",
   };
 }
 
@@ -326,7 +326,7 @@ export async function revokeAgent(ctx: AuthContext, vpsId: string) {
   const agent = await prisma.agent.findFirst({
     where: { vpsId, teamId: ctx.team.id, vps: { deletedAt: null } },
   });
-  if (!agent) throw new NotFoundError("Agent not found");
+  if (!agent) throw new NotFoundError("Không tìm thấy agent");
   await prisma.agent.update({
     where: { id: agent.id },
     data: { status: "REVOKED", revokedAt: new Date() },
@@ -345,7 +345,7 @@ export async function listVpsLogs(
   level?: string,
 ) {
   const scope = await getAccessScope(ctx);
-  if (!scope.vpsIds.includes(vpsId)) throw new NotFoundError("VPS not found");
+  if (!scope.vpsIds.includes(vpsId)) throw new NotFoundError("Không tìm thấy VPS");
   const where = {
     vpsId,
     teamId: ctx.team.id,

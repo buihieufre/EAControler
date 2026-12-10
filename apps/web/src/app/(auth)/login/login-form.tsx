@@ -50,7 +50,7 @@ export function LoginForm({ next }: { next: string }) {
         {errors.email ? <p className="text-xs text-red-400">{errors.email.message}</p> : null}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">Mật khẩu</Label>
         <Input
           id="password"
           type="password"
@@ -70,7 +70,7 @@ export function LoginForm({ next }: { next: string }) {
 
       <Button type="submit" className="w-full" disabled={isSubmitting}>
         {isSubmitting ? <Loader2 className="animate-spin" /> : <LogIn />}
-        {isSubmitting ? "Signing in…" : "Sign in"}
+        {isSubmitting ? "Đang đăng nhập…" : "Đăng nhập"}
       </Button>
     </form>
   );

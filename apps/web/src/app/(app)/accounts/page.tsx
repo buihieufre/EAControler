@@ -45,8 +45,8 @@ export default function AccountsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Trading accounts"
-        description="Accounts are created when the first bot is configured. Your access and capabilities are enforced server-side per account."
+        title="Tài khoản giao dịch"
+        description="Tài khoản được tạo khi cấu hình bot đầu tiên. Quyền truy cập và năng lực của bạn được kiểm tra ở server theo từng tài khoản."
         actions={
           <Button
             variant="outline"
@@ -55,7 +55,7 @@ export default function AccountsPage() {
             disabled={query.isFetching}
           >
             <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-            Refresh
+            Làm mới
           </Button>
         }
       />
@@ -71,12 +71,12 @@ export default function AccountsPage() {
                   setSearch(event.target.value);
                   setPage(1);
                 }}
-                placeholder="Search login, broker or server…"
+                placeholder="Tìm login, broker hoặc server…"
                 className="pl-8"
               />
             </div>
             <span className="numeric ml-auto text-xs text-muted-foreground">
-              {query.data ? `${query.data.total} account(s)` : null}
+              {query.data ? `${query.data.total} tài khoản` : null}
             </span>
           </div>
 
@@ -87,22 +87,22 @@ export default function AccountsPage() {
           ) : query.data.items.length === 0 ? (
             <EmptyState
               icon={Wallet}
-              title="No trading accounts"
-              description="Create a bot to bind an MT5 account; accounts appear after the first bot is configured."
+              title="Chưa có tài khoản giao dịch"
+              description="Tạo bot để gắn một tài khoản MT5; tài khoản sẽ xuất hiện sau khi cấu hình bot đầu tiên."
             />
           ) : (
             <>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Account</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Balance</TableHead>
+                    <TableHead>Tài khoản</TableHead>
+                    <TableHead>Trạng thái</TableHead>
+                    <TableHead className="text-right">Số dư</TableHead>
                     <TableHead className="text-right">Equity</TableHead>
-                    <TableHead className="text-right">Floating</TableHead>
+                    <TableHead className="text-right">Thả nổi</TableHead>
                     <TableHead>Terminal</TableHead>
-                    <TableHead>Capabilities</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>Quyền</TableHead>
+                    <TableHead className="text-right">Thao tác</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -135,7 +135,7 @@ export default function AccountsPage() {
                             </div>
                           </>
                         ) : (
-                          <span className="text-muted-foreground">Not linked</span>
+                          <span className="text-muted-foreground">Chưa gắn</span>
                         )}
                       </TableCell>
                       <TableCell>
@@ -151,7 +151,7 @@ export default function AccountsPage() {
                         <Button asChild variant="ghost" size="sm">
                           <Link href={`/accounts/${account.id}`}>
                             <Eye />
-                            View
+                            Xem
                           </Link>
                         </Button>
                       </TableCell>

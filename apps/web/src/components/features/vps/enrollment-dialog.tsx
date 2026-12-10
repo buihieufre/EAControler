@@ -42,10 +42,10 @@ export function EnrollmentDialog({ vpsId, vpsName }: { vpsId: string; vpsName: s
     try {
       await navigator.clipboard.writeText(result.token);
       setCopied(true);
-      toast.success("Token copied");
+      toast.success("Đã sao chép token");
       setTimeout(() => setCopied(false), 2_000);
     } catch {
-      toast.error("Could not copy — select the token manually.");
+      toast.error("Không sao chép được — hãy chọn token thủ công.");
     }
   }
 
@@ -63,23 +63,23 @@ export function EnrollmentDialog({ vpsId, vpsName }: { vpsId: string; vpsName: s
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">
           <KeyRound />
-          Enrollment token
+          Token enrol
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Enroll agent · {vpsName}</DialogTitle>
+          <DialogTitle>Enrol agent · {vpsName}</DialogTitle>
           <DialogDescription>
-            Tokens are single-use and expire. They are shown once and stored only as a hash. The
-            token is safe to paste only into the intended VPS.
+            Token chỉ dùng một lần và sẽ hết hạn. Token hiển thị một lần duy nhất và chỉ lưu dạng
+            hash. Chỉ dán token vào đúng VPS đích.
           </DialogDescription>
         </DialogHeader>
 
         {!result ? (
           <div className="space-y-3">
             <div className="rounded-md border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-200">
-              The enrollment token lets a server register as this VPS&apos;s agent. Generate it on
-              the machine where you will run the agent, or transfer it securely.
+              Token enrol cho phép một máy chủ đăng ký thành agent của VPS này. Tạo token trên máy
+              sẽ chạy agent, hoặc chuyển nó qua kênh an toàn.
             </div>
             {error ? <p className="text-sm text-red-400">{error}</p> : null}
           </div>
@@ -87,31 +87,31 @@ export function EnrollmentDialog({ vpsId, vpsName }: { vpsId: string; vpsName: s
           <div className="space-y-4">
             <div className="space-y-2">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Token (shown once)
+                Token (chỉ hiển thị một lần)
               </p>
               <div className="flex items-start gap-2">
                 <code className="min-w-0 flex-1 break-all rounded-md border border-border bg-muted/60 p-3 font-mono text-xs">
                   {result.token}
                 </code>
-                <Button variant="outline" size="icon" onClick={() => void copy()} aria-label="Copy token">
+                <Button variant="outline" size="icon" onClick={() => void copy()} aria-label="Sao chép token">
                   {copied ? <Check /> : <Copy />}
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Expires {formatDate(result.expiresAt)} · {result.note}
+                Hết hạn {formatDate(result.expiresAt)} · {result.note}
               </p>
             </div>
             <div className="space-y-2">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                On the Windows VPS
+                Trên VPS Windows
               </p>
               <pre className="overflow-x-auto rounded-md border border-border bg-muted/60 p-3 text-xs leading-relaxed">
 {`mt5-agent init --gateway https://<gateway-host> --app ${typeof window !== "undefined" ? window.location.origin : "https://<web-host>"}
 mt5-agent enroll --token <token> --app ${typeof window !== "undefined" ? window.location.origin : "https://<web-host>"}`}
               </pre>
               <p className="text-xs text-muted-foreground">
-                Run enrollment under the same Windows account that will run the service, so the
-                DPAPI-protected agent token can be decrypted by the service.
+                Chạy enrol dưới cùng tài khoản Windows sẽ chạy service, để service giải mã được
+                token agent được bảo vệ bằng DPAPI.
               </p>
             </div>
           </div>
@@ -121,11 +121,11 @@ mt5-agent enroll --token <token> --app ${typeof window !== "undefined" ? window.
           {!result ? (
             <Button onClick={() => void generate()} disabled={pending}>
               {pending ? <Loader2 className="animate-spin" /> : <KeyRound />}
-              Generate token
+              Tạo token
             </Button>
           ) : (
             <Button variant="outline" onClick={() => handleOpenChange(false)}>
-              Done
+              Xong
             </Button>
           )}
         </DialogFooter>

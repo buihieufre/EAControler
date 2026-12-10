@@ -55,8 +55,8 @@ export default function VpsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="VPS servers"
-        description="Windows servers running the outbound bridge agent. Status is derived from the last agent heartbeat; stored ERROR state is preserved."
+        title="VPS"
+        description="Các máy chủ Windows chạy agent cầu nối kết nối ra ngoài. Trạng thái suy từ heartbeat gần nhất của agent; trạng thái ERROR đã lưu được giữ nguyên."
         actions={
           <>
             <Button
@@ -66,7 +66,7 @@ export default function VpsPage() {
               disabled={query.isFetching}
             >
               <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-              Refresh
+              Làm mới
             </Button>
             {me.data?.role === "ADMIN" ? <CreateVpsDialog /> : null}
           </>
@@ -84,7 +84,7 @@ export default function VpsPage() {
                   setSearch(event.target.value);
                   setPage(1);
                 }}
-                placeholder="Search name or hostname…"
+                placeholder="Tìm tên hoặc hostname…"
                 className="pl-8"
               />
             </div>
@@ -96,18 +96,18 @@ export default function VpsPage() {
               }}
             >
               <SelectTrigger className="w-full sm:w-44">
-                <SelectValue placeholder="Status" />
+                <SelectValue placeholder="Trạng thái" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All statuses</SelectItem>
-                <SelectItem value="ONLINE">Online</SelectItem>
-                <SelectItem value="DELAYED">Delayed</SelectItem>
-                <SelectItem value="OFFLINE">Offline</SelectItem>
-                <SelectItem value="ERROR">Error</SelectItem>
+                <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
+                <SelectItem value="ONLINE">Trực tuyến</SelectItem>
+                <SelectItem value="DELAYED">Kết nối chậm</SelectItem>
+                <SelectItem value="OFFLINE">Ngoại tuyến</SelectItem>
+                <SelectItem value="ERROR">Lỗi</SelectItem>
               </SelectContent>
             </Select>
             <span className="numeric ml-auto text-xs text-muted-foreground">
-              {query.data ? `${query.data.total} server(s)` : null}
+              {query.data ? `${query.data.total} VPS` : null}
             </span>
           </div>
 
@@ -121,11 +121,11 @@ export default function VpsPage() {
           ) : query.data.items.length === 0 ? (
             <EmptyState
               icon={Server}
-              title="No VPS servers"
+              title="Chưa có VPS"
               description={
                 me.data?.role === "ADMIN"
-                  ? "Add a VPS, then generate an enrollment token for its agent."
-                  : "No VPS is linked to the accounts you can access."
+                  ? "Thêm một VPS, rồi tạo token enrol cho agent của nó."
+                  : "Chưa có VPS nào gắn với các tài khoản bạn truy cập được."
               }
             />
           ) : (
@@ -133,13 +133,13 @@ export default function VpsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>Tên</TableHead>
+                    <TableHead>Trạng thái</TableHead>
                     <TableHead>Agent</TableHead>
-                    <TableHead className="text-right">Terminals</TableHead>
-                    <TableHead className="text-right">Accounts</TableHead>
-                    <TableHead>Last seen</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="text-right">Terminal</TableHead>
+                    <TableHead className="text-right">Tài khoản</TableHead>
+                    <TableHead>Hoạt động gần nhất</TableHead>
+                    <TableHead className="text-right">Thao tác</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -147,7 +147,7 @@ export default function VpsPage() {
                     <TableRow key={vps.id}>
                       <TableCell>
                         <div className="font-medium">{vps.name}</div>
-                        <div className="text-xs text-muted-foreground">{vps.hostname ?? "No hostname"}</div>
+                        <div className="text-xs text-muted-foreground">{vps.hostname ?? "Chưa có hostname"}</div>
                       </TableCell>
                       <TableCell>
                         <StatusBadge status={vps.status} />
@@ -159,7 +159,7 @@ export default function VpsPage() {
                             <div className="text-muted-foreground">{vps.agent.status}</div>
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground">Not enrolled</span>
+                          <span className="text-xs text-muted-foreground">Chưa enrol</span>
                         )}
                       </TableCell>
                       <TableCell className="numeric text-right">
@@ -173,7 +173,7 @@ export default function VpsPage() {
                         <Button asChild variant="ghost" size="sm">
                           <Link href={`/vps/${vps.id}`}>
                             <Eye />
-                            View
+                            Xem
                           </Link>
                         </Button>
                       </TableCell>

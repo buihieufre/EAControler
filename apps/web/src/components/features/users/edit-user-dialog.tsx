@@ -55,8 +55,8 @@ export function EditUserDialog({ user }: { user: UserItem }) {
       };
       await apiPatch(`/users/${user.id}`, payload);
       await queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast.success("User updated", {
-        description: values.password ? "Sessions were revoked and the password was changed." : undefined,
+      toast.success("Đã cập nhật người dùng", {
+        description: values.password ? "Các phiên đã bị thu hồi và mật khẩu đã đổi." : undefined,
       });
       reset({ name: values.name, role: values.role, password: undefined });
       setOpen(false);
@@ -76,25 +76,25 @@ export function EditUserDialog({ user }: { user: UserItem }) {
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Pencil />
-          Edit
+          Sửa
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit {user.name}</DialogTitle>
+          <DialogTitle>Sửa {user.name}</DialogTitle>
           <DialogDescription>
-            Role changes apply immediately. Setting a new password revokes all active sessions for
-            this user.
+            Đổi vai trò áp dụng ngay. Đặt mật khẩu mới sẽ thu hồi mọi phiên đang hoạt động của người
+            dùng này.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-2">
-            <Label htmlFor={`edit-name-${user.id}`}>Name</Label>
+            <Label htmlFor={`edit-name-${user.id}`}>Tên</Label>
             <Input id={`edit-name-${user.id}`} {...register("name")} />
             {errors.name ? <p className="text-xs text-red-400">{errors.name.message}</p> : null}
           </div>
           <div className="space-y-2">
-            <Label>Role</Label>
+            <Label>Vai trò</Label>
             <Select
               value={role}
               onValueChange={(value) => setValue("role", value as UpdateUserInput["role"])}
@@ -104,22 +104,22 @@ export function EditUserDialog({ user }: { user: UserItem }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="VIEWER">Viewer — monitor only</SelectItem>
-                <SelectItem value="USER">User — granted capabilities</SelectItem>
-                <SelectItem value="ADMIN">Admin — full administration</SelectItem>
+                <SelectItem value="VIEWER">Người xem — chỉ giám sát</SelectItem>
+                <SelectItem value="USER">Người dùng — quyền được cấp</SelectItem>
+                <SelectItem value="ADMIN">Quản trị viên — toàn quyền quản trị</SelectItem>
               </SelectContent>
             </Select>
             {user.isSelf ? (
-              <p className="text-xs text-muted-foreground">You cannot change your own role.</p>
+              <p className="text-xs text-muted-foreground">Bạn không thể đổi vai trò của chính mình.</p>
             ) : null}
           </div>
           <div className="space-y-2">
-            <Label htmlFor={`edit-password-${user.id}`}>New password (optional)</Label>
+            <Label htmlFor={`edit-password-${user.id}`}>Mật khẩu mới (tuỳ chọn)</Label>
             <Input
               id={`edit-password-${user.id}`}
               type="password"
               autoComplete="new-password"
-              placeholder="Leave blank to keep the current password"
+              placeholder="Để trống để giữ mật khẩu hiện tại"
               {...register("password")}
             />
             {errors.password ? <p className="text-xs text-red-400">{errors.password.message}</p> : null}
@@ -131,11 +131,11 @@ export function EditUserDialog({ user }: { user: UserItem }) {
           ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isSubmitting}>
-              Cancel
+              Huỷ
             </Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : null}
-              Save changes
+              Lưu thay đổi
             </Button>
           </DialogFooter>
         </form>

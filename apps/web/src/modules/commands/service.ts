@@ -123,13 +123,13 @@ export async function createBotCommand(
   const { bot } = await requireBotAccess(ctx, botId, capabilityForCommand(input.type));
   if (input.type === "UPDATE_CONFIG") {
     throw new ValidationError(
-      "UPDATE_CONFIG must be issued by publishing a configuration version",
+      "UPDATE_CONFIG phải được gửi qua publish một phiên bản cấu hình",
     );
   }
 
   const rate = checkRateLimit(`command:${ctx.user.id}`, 30, 60 * 1000);
   if (!rate.allowed) {
-    throw new ApiError(429, "RATE_LIMITED", "Too many commands. Please slow down.", {
+    throw new ApiError(429, "RATE_LIMITED", "Quá nhiều lệnh. Vui lòng chậm lại.", {
       retryAfterSeconds: rate.retryAfterSeconds,
     });
   }
@@ -138,7 +138,7 @@ export async function createBotCommand(
     where: { id: bot.terminalId, teamId: ctx.team.id },
     select: { id: true, vpsId: true },
   });
-  if (!terminal) throw new NotFoundError("Bot terminal not found");
+  if (!terminal) throw new NotFoundError("Không tìm thấy terminal của bot");
 
   const instance = await prisma.botInstance.findFirst({
     where: { botId, terminalId: bot.terminalId },
@@ -171,7 +171,7 @@ export async function createBotCommand(
   });
   if (existing) {
     if (existing.botId !== botId || existing.type !== input.type) {
-      throw new ConflictError("Idempotency key already used for a different command");
+      throw new ConflictError("Idempotency key đã dùng cho một lệnh khác");
     }
     return { command: toCommandDto(existing), duplicate: true };
   }
@@ -182,7 +182,7 @@ export async function createBotCommand(
   // be executed against a terminal whose state has moved on.
   if (isBotHeartbeatStale(instance?.lastHeartbeatAt ?? null)) {
     throw new ConflictError(
-      "Bot is offline. Wait for a fresh EA heartbeat before sending commands.",
+      "Bot đang ngoại tuyến. Hãy chờ heartbeat mới từ EA trước khi gửi lệnh.",
     );
   }
 
@@ -317,12 +317,12 @@ export async function getCommandDetail(ctx: AuthContext, commandId: string) {
       terminal: { select: { id: true, terminalKey: true } },
     },
   });
-  if (!command) throw new NotFoundError("Command not found");
+  if (!command) throw new NotFoundError("Không tìm thấy lệnh");
 
   if (ctx.role !== "ADMIN") {
     const scope = await getAccessScope(ctx);
     if (!command.accountId || !scope.accountIds.includes(command.accountId)) {
-      throw new NotFoundError("Command not found");
+      throw new NotFoundError("Không tìm thấy lệnh");
     }
   }
 

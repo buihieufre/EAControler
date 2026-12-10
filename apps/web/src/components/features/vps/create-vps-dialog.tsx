@@ -44,7 +44,7 @@ export function CreateVpsDialog() {
         notes: values.notes || null,
       });
       await queryClient.invalidateQueries({ queryKey: ["vps"] });
-      toast.success("VPS created", { description: "Generate an enrollment token to connect its agent." });
+      toast.success("Đã tạo VPS", { description: "Tạo token enrol để kết nối agent của nó." });
       reset();
       setOpen(false);
     } catch (error) {
@@ -57,30 +57,30 @@ export function CreateVpsDialog() {
       <DialogTrigger asChild>
         <Button size="sm">
           <Plus />
-          Add VPS
+          Thêm VPS
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add VPS</DialogTitle>
+          <DialogTitle>Thêm VPS</DialogTitle>
           <DialogDescription>
-            Register a Windows server that will run the bridge agent. The agent connects outbound
-            to the gateway; no inbound firewall rule is needed.
+            Đăng ký một máy chủ Windows sẽ chạy agent cầu nối. Agent kết nối ra ngoài tới gateway;
+            không cần mở cổng firewall vào.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-2">
-            <Label htmlFor="vps-name">Name</Label>
+            <Label htmlFor="vps-name">Tên</Label>
             <Input id="vps-name" placeholder="London VPS 01" {...register("name")} />
             {errors.name ? <p className="text-xs text-red-400">{errors.name.message}</p> : null}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="vps-hostname">Hostname (optional)</Label>
+            <Label htmlFor="vps-hostname">Hostname (tuỳ chọn)</Label>
             <Input id="vps-hostname" placeholder="win-lon-01" {...register("hostname")} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="vps-notes">Notes (optional)</Label>
-            <Textarea id="vps-notes" placeholder="Provider, region, maintenance window…" {...register("notes")} />
+            <Label htmlFor="vps-notes">Ghi chú (tuỳ chọn)</Label>
+            <Textarea id="vps-notes" placeholder="Nhà cung cấp, khu vực, khung bảo trì…" {...register("notes")} />
           </div>
           {errors.root?.message ? (
             <div className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-300">
@@ -89,11 +89,11 @@ export function CreateVpsDialog() {
           ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isSubmitting}>
-              Cancel
+              Huỷ
             </Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : null}
-              Create VPS
+              Tạo VPS
             </Button>
           </DialogFooter>
         </form>

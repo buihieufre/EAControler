@@ -36,18 +36,18 @@ export default function UsersPage() {
   async function setActive(user: UserItem, isActive: boolean) {
     await apiPatch(`/users/${user.id}`, { isActive });
     await queryClient.invalidateQueries({ queryKey: ["users"] });
-    toast.success(isActive ? "User reactivated" : "User deactivated", {
+    toast.success(isActive ? "Đã kích hoạt lại người dùng" : "Đã vô hiệu hoá người dùng", {
       description: isActive
-        ? "The user can sign in again."
-        : "Active sessions were revoked and sign-in is blocked.",
+        ? "Người dùng có thể đăng nhập lại."
+        : "Các phiên đang hoạt động đã bị thu hồi và đăng nhập bị chặn.",
     });
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Team members"
-        description="Admins manage roles and per-account capabilities. Viewers are always capped to monitoring; users act only within the capabilities granted to them."
+        title="Thành viên nhóm"
+        description="Quản trị viên quản lý vai trò và quyền theo từng tài khoản. Người xem luôn bị giới hạn ở giám sát; người dùng chỉ thao tác trong phạm vi quyền được cấp."
         actions={
           <>
             <Button
@@ -57,7 +57,7 @@ export default function UsersPage() {
               disabled={query.isFetching}
             >
               <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-              Refresh
+              Làm mới
             </Button>
             <CreateUserDialog />
           </>
@@ -73,19 +73,19 @@ export default function UsersPage() {
           ) : query.data.length === 0 ? (
             <EmptyState
               icon={Users}
-              title="No team members"
-              description="Add a team member to grant scoped access."
+              title="Chưa có thành viên"
+              description="Thêm thành viên để cấp quyền truy cập theo phạm vi."
             />
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Member</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Account permissions</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>Thành viên</TableHead>
+                  <TableHead>Vai trò</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="text-right">Quyền tài khoản</TableHead>
+                  <TableHead>Tham gia lúc</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -95,7 +95,7 @@ export default function UsersPage() {
                       <div className="font-medium">
                         {user.name}
                         {user.isSelf ? (
-                          <span className="ml-2 text-[10px] uppercase tracking-wide text-primary">You</span>
+                          <span className="ml-2 text-[10px] uppercase tracking-wide text-primary">Bạn</span>
                         ) : null}
                       </div>
                       <div className="text-xs text-muted-foreground">{user.email}</div>
@@ -118,7 +118,7 @@ export default function UsersPage() {
                               : "h-1.5 w-1.5 rounded-full bg-slate-500"
                           }
                         />
-                        {user.isActive ? "Active" : "Deactivated"}
+                        {user.isActive ? "Hoạt động" : "Đã vô hiệu hoá"}
                       </span>
                     </TableCell>
                     <TableCell className="numeric text-right">{user.permissionCount}</TableCell>
@@ -131,7 +131,7 @@ export default function UsersPage() {
                           <Button asChild variant="ghost" size="sm">
                             <Link href={`/users/${user.id}/permissions`}>
                               <KeyRound />
-                              Permissions
+                              Phân quyền
                             </Link>
                           </Button>
                         ) : null}
@@ -145,16 +145,16 @@ export default function UsersPage() {
                                 className={user.isActive ? "text-red-400" : undefined}
                               >
                                 {user.isActive ? <ShieldOff /> : <ShieldCheck />}
-                                {user.isActive ? "Deactivate" : "Reactivate"}
+                                {user.isActive ? "Vô hiệu hoá" : "Kích hoạt lại"}
                               </Button>
                             }
-                            title={user.isActive ? `Deactivate ${user.name}?` : `Reactivate ${user.name}?`}
+                            title={user.isActive ? `Vô hiệu hoá ${user.name}?` : `Kích hoạt lại ${user.name}?`}
                             description={
                               user.isActive
-                                ? "All active sessions are revoked immediately. The member's history and permissions are retained."
-                                : "The member can sign in again with their existing credentials and permissions."
+                                ? "Mọi phiên đang hoạt động bị thu hồi ngay. Lịch sử và quyền của thành viên được giữ."
+                                : "Thành viên có thể đăng nhập lại bằng thông tin đăng nhập và quyền hiện có."
                             }
-                            confirmLabel={user.isActive ? "Deactivate" : "Reactivate"}
+                            confirmLabel={user.isActive ? "Vô hiệu hoá" : "Kích hoạt lại"}
                             destructive={user.isActive}
                             onConfirm={() => setActive(user, !user.isActive)}
                           />

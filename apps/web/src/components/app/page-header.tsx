@@ -26,7 +26,7 @@ export function PageHeader({
             className="mb-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-3 w-3" />
-            {backLabel ?? "Back"}
+            {backLabel ?? "Quay lại"}
           </Link>
         ) : null}
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>

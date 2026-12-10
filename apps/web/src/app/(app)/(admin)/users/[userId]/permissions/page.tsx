@@ -80,8 +80,8 @@ export default function UserPermissionsPage() {
         queryClient.invalidateQueries({ queryKey: ["users"] }),
         queryClient.invalidateQueries({ queryKey: ["accounts"] }),
       ]);
-      toast.success("Permissions saved", {
-        description: "Command and configuration checks use these capabilities immediately.",
+      toast.success("Đã lưu phân quyền", {
+        description: "Việc kiểm tra lệnh và cấu hình dùng các quyền này ngay.",
       });
     } catch (error) {
       setSaveError(errorMessage(error));
@@ -93,7 +93,7 @@ export default function UserPermissionsPage() {
   if (query.isPending) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Permissions" backHref="/users" backLabel="Team members" />
+        <PageHeader title="Phân quyền" backHref="/users" backLabel="Thành viên nhóm" />
         <LoadingRows rows={6} cols={6} />
       </div>
     );
@@ -102,7 +102,7 @@ export default function UserPermissionsPage() {
   if (query.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Permissions" backHref="/users" backLabel="Team members" />
+        <PageHeader title="Phân quyền" backHref="/users" backLabel="Thành viên nhóm" />
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       </div>
     );
@@ -115,20 +115,20 @@ export default function UserPermissionsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Permissions · ${data.user.name}`}
+        title={`Phân quyền · ${data.user.name}`}
         backHref="/users"
-        backLabel="Team members"
+        backLabel="Thành viên nhóm"
         description={
           <span className="flex flex-wrap items-center gap-2">
             <RoleBadge role={data.role} />
             <span>{data.user.email}</span>
-            {!data.user.isActive ? <Badge variant="destructive">Deactivated</Badge> : null}
+            {!data.user.isActive ? <Badge variant="destructive">Đã vô hiệu hoá</Badge> : null}
           </span>
         }
         actions={
           <Button onClick={() => void save()} disabled={saving || isAdmin || isViewer}>
             {saving ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
-            Save permissions
+            Lưu phân quyền
           </Button>
         }
       />
@@ -136,25 +136,25 @@ export default function UserPermissionsPage() {
       {isAdmin ? (
         <Card>
           <CardContent className="p-5 text-sm text-muted-foreground">
-            Administrators have every capability on every account in this team. Per-account grants
-            are not required.
+            Quản trị viên có mọi quyền trên mọi tài khoản trong nhóm này. Không cần cấp quyền theo
+            từng tài khoản.
           </CardContent>
         </Card>
       ) : isViewer ? (
         <Card>
           <CardContent className="p-5 text-sm text-muted-foreground">
-            Viewers are capped to MONITOR on every account they are granted access to. Change the
-            role on the team members page to grant operational capabilities.
+            Người xem bị giới hạn ở MONITOR trên mọi tài khoản được cấp quyền truy cập. Đổi vai trò
+            ở trang thành viên nhóm để cấp quyền vận hành.
           </CardContent>
         </Card>
       ) : null}
 
       <Card>
         <CardHeader>
-          <CardTitle>Account access</CardTitle>
+          <CardTitle>Quyền truy cập tài khoản</CardTitle>
           <CardDescription>
-            MONITOR is implicit for all granted accounts. START, PAUSE, STOP, CONFIG and CLOSE are
-            enforced server-side for every command and configuration change.
+            MONITOR mặc định có cho mọi tài khoản được cấp. START, PAUSE, STOP, CONFIG và CLOSE được
+            kiểm tra ở server cho mọi lệnh và thay đổi cấu hình.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -163,18 +163,18 @@ export default function UserPermissionsPage() {
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search login, server or VPS…"
+              placeholder="Tìm login, server hoặc VPS…"
               className="pl-8"
             />
           </div>
 
           {filtered.length === 0 ? (
             <EmptyState
-              title={data.accounts.length === 0 ? "No trading accounts yet" : "No accounts match"}
+              title={data.accounts.length === 0 ? "Chưa có tài khoản giao dịch" : "Không có tài khoản khớp"}
               description={
                 data.accounts.length === 0
-                  ? "Accounts appear when the first bot is created for them."
-                  : "Clear the search to see every account."
+                  ? "Tài khoản xuất hiện khi bot đầu tiên được tạo cho chúng."
+                  : "Xoá tìm kiếm để xem mọi tài khoản."
               }
             />
           ) : (
@@ -182,15 +182,15 @@ export default function UserPermissionsPage() {
               <table className="w-full min-w-[760px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-border/70 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="px-2 py-2 font-medium">Account</th>
+                    <th className="px-2 py-2 font-medium">Tài khoản</th>
                     <th className="px-2 py-2 font-medium">VPS</th>
-                    <th className="px-2 py-2 text-center font-medium">Monitor</th>
+                    <th className="px-2 py-2 text-center font-medium">Giám sát</th>
                     {EDITABLE.map((capability) => (
                       <th key={capability} className="px-2 py-2 text-center font-medium">
                         {capability}
                       </th>
                     ))}
-                    <th className="px-2 py-2 font-medium">Effective</th>
+                    <th className="px-2 py-2 font-medium">Hiệu lực</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -208,7 +208,7 @@ export default function UserPermissionsPage() {
                           {account.vpsName ?? "—"}
                         </td>
                         <td className="px-2 py-3 text-center">
-                          <Checkbox checked disabled aria-label="Monitor is implicit" />
+                          <Checkbox checked disabled aria-label="Giám sát mặc định có" />
                         </td>
                         {EDITABLE.map((capability) => (
                           <td key={capability} className="px-2 py-3 text-center">
@@ -225,7 +225,7 @@ export default function UserPermissionsPage() {
                         <td className="px-2 py-3">
                           <div className="flex max-w-[180px] flex-wrap gap-1">
                             {isAdmin ? (
-                              <Badge variant="default">Full access</Badge>
+                              <Badge variant="default">Toàn quyền</Badge>
                             ) : (
                               Array.from(granted).map((capability) => (
                                 <Badge key={capability} variant="outline" className="text-[10px]">
@@ -249,7 +249,7 @@ export default function UserPermissionsPage() {
             </div>
           ) : null}
           <p className="text-xs text-muted-foreground">
-            Removing every capability from an account revokes access to it entirely.
+            Xoá mọi quyền khỏi một tài khoản sẽ thu hồi hoàn toàn quyền truy cập tài khoản đó.
           </p>
         </CardContent>
       </Card>

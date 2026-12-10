@@ -43,22 +43,22 @@ interface NavItem {
 }
 
 const OPERATIONS: NavItem[] = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/vps", label: "VPS Servers", icon: Server },
-  { href: "/terminals", label: "Terminals", icon: MonitorSmartphone },
+  { href: "/", label: "Tổng quan", icon: LayoutDashboard },
+  { href: "/vps", label: "VPS", icon: Server },
+  { href: "/terminals", label: "Terminal", icon: MonitorSmartphone },
 ];
 
 const TRADING: NavItem[] = [
-  { href: "/accounts", label: "Accounts", icon: Wallet },
-  { href: "/bots", label: "Bots", icon: Bot },
-  { href: "/monitor", label: "Live Exposure", icon: Activity },
-  { href: "/trades", label: "Trade History", icon: History },
+  { href: "/accounts", label: "Tài khoản", icon: Wallet },
+  { href: "/bots", label: "Bot", icon: Bot },
+  { href: "/monitor", label: "Giám sát lệnh", icon: Activity },
+  { href: "/trades", label: "Lịch sử lệnh", icon: History },
 ];
 
 const ADMIN: NavItem[] = [
-  { href: "/users", label: "Users", icon: Users },
-  { href: "/audit", label: "Audit Log", icon: ScrollText },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/users", label: "Người dùng", icon: Users },
+  { href: "/audit", label: "Nhật ký", icon: ScrollText },
+  { href: "/settings", label: "Cài đặt", icon: Settings },
 ];
 
 function activeFor(pathname: string, href: string): boolean {
@@ -68,7 +68,7 @@ function activeFor(pathname: string, href: string): boolean {
 
 function pageTitle(pathname: string): string {
   const all = [...OPERATIONS, ...TRADING, ...ADMIN];
-  if (pathname === "/") return "Dashboard";
+  if (pathname === "/") return "Tổng quan";
   const match = all
     .filter((item) => item.href !== "/" && activeFor(pathname, item.href))
     .sort((a, b) => b.href.length - a.href.length)[0];
@@ -78,9 +78,9 @@ function pageTitle(pathname: string): string {
 function SidebarNav({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
   const pathname = usePathname();
   const groups: Array<{ label: string; items: NavItem[] }> = [
-    { label: "Operations", items: OPERATIONS },
-    { label: "Trading", items: TRADING },
-    ...(me.role === "ADMIN" ? [{ label: "Administration", items: ADMIN }] : []),
+    { label: "Vận hành", items: OPERATIONS },
+    { label: "Giao dịch", items: TRADING },
+    ...(me.role === "ADMIN" ? [{ label: "Quản trị", items: ADMIN }] : []),
   ];
 
   return (
@@ -124,7 +124,7 @@ function Brand() {
       <span className="leading-tight">
         <span className="block text-sm font-semibold tracking-wide">MT5 Control</span>
         <span className="block text-[10px] uppercase tracking-widest text-muted-foreground">
-          Bot operations
+          Quản lý bot
         </span>
       </span>
     </Link>
@@ -143,7 +143,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       await apiPost("/auth/switch-team", { teamId });
       window.location.href = "/";
     } catch (error) {
-      toast.error("Could not switch team", { description: errorMessage(error) });
+      toast.error("Không chuyển được team", { description: errorMessage(error) });
       setSwitching(false);
     }
   }
@@ -167,7 +167,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
             <div className="rounded-md bg-muted/50 p-3">
               <p className="text-xs font-medium text-foreground">{me.team.name}</p>
               <p className="text-[11px] text-muted-foreground">
-                {me.role === "ADMIN" ? "Administrator" : me.role === "USER" ? "Operator" : "Viewer"}
+                {me.role === "ADMIN" ? "Quản trị viên" : me.role === "USER" ? "Người dùng" : "Người xem"}
               </p>
             </div>
           </div>
@@ -184,7 +184,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                 <Brand />
                 <Button variant="ghost" size="icon-sm" onClick={() => setMobileOpen(false)}>
                   <X className="h-4 w-4" />
-                  <span className="sr-only">Close navigation</span>
+                  <span className="sr-only">Đóng điều hướng</span>
                 </Button>
               </div>
               <SidebarNav me={me} onNavigate={() => setMobileOpen(false)} />
@@ -201,7 +201,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
               onClick={() => setMobileOpen(true)}
             >
               <Menu className="h-4 w-4" />
-              <span className="sr-only">Open navigation</span>
+              <span className="sr-only">Mở điều hướng</span>
             </Button>
             <span className="truncate text-sm font-medium">{pageTitle(pathname)}</span>
             <div className="ml-auto flex items-center gap-3">
@@ -215,7 +215,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuLabel>Switch team</DropdownMenuLabel>
+                    <DropdownMenuLabel>Chuyển team</DropdownMenuLabel>
                     {me.memberships.map((membership) => (
                       <DropdownMenuItem
                         key={membership.teamId}
@@ -254,12 +254,12 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                   <DropdownMenuSeparator />
                   <DropdownMenuItem disabled>
                     <ShieldCheck className="h-4 w-4" />
-                    Role: {me.role === "ADMIN" ? "Administrator" : me.role === "USER" ? "Operator" : "Viewer"}
+                    Vai trò: {me.role === "ADMIN" ? "Quản trị viên" : me.role === "USER" ? "Người dùng" : "Người xem"}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => void logout()}>
                     <LogOut className="h-4 w-4" />
-                    Sign out
+                    Đăng xuất
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

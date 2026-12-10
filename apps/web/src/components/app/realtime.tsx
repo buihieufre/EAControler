@@ -79,8 +79,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (keys && keys.length > 0) scheduleInvalidation(keys);
 
       if (envelope.eventType === "SESSION_EXPIRED") {
-        toast.error("Your session expired", {
-          description: "Please sign in again to keep receiving live updates.",
+        toast.error("Phiên đăng nhập đã hết hạn", {
+          description: "Vui lòng đăng nhập lại để tiếp tục nhận cập nhật trực tiếp.",
         });
         return;
       }
@@ -88,12 +88,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (envelope.eventType === "COMMAND_STATE") {
         const state = String(envelope.payload?.state ?? "");
         if (state === "COMPLETED" || state === "FAILED" || state === "EXPIRED") {
-          const type = String(envelope.payload?.type ?? "Command").replaceAll("_", " ");
+          const type = String(envelope.payload?.type ?? "Lệnh").replaceAll("_", " ");
           if (state === "COMPLETED") {
-            toast.success(`${type} completed`, { description: "Verified by the trading terminal." });
+            toast.success(`${type} hoàn thành`, { description: "Đã được terminal giao dịch xác nhận." });
           } else {
             const reason = envelope.payload?.errorMessage;
-            toast.error(`${type} ${state.toLowerCase()}`, {
+            const suffix = state === "FAILED" ? "thất bại" : "hết hạn";
+            toast.error(`${type} ${suffix}`, {
               description: typeof reason === "string" ? reason : undefined,
             });
           }
@@ -184,10 +185,10 @@ export function RealtimeIndicator() {
       className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
       title={
         status === "live"
-          ? "Live updates connected"
+          ? "Đang nhận cập nhật trực tiếp"
           : status === "connecting"
-            ? "Connecting to the realtime gateway"
-            : "Realtime gateway unavailable — data still refreshes on demand"
+            ? "Đang kết nối tới gateway realtime"
+            : "Gateway realtime không sẵn sàng — dữ liệu vẫn tự tải lại khi cần"
       }
     >
       <span
@@ -199,7 +200,7 @@ export function RealtimeIndicator() {
               : "h-1.5 w-1.5 rounded-full bg-slate-500"
         }
       />
-      {status === "live" ? "Live" : status === "connecting" ? "Connecting" : "Offline"}
+      {status === "live" ? "Trực tiếp" : status === "connecting" ? "Đang kết nối" : "Mất kết nối"}
     </span>
   );
 }

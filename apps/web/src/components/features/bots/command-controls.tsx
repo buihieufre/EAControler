@@ -47,31 +47,31 @@ interface CloseAction {
 const CLOSE_ACTIONS: CloseAction[] = [
   {
     type: "CLOSE_PROFITABLE",
-    label: "Close winning positions",
-    description: "Closes only positions currently in profit (magic and symbol of this bot).",
+    label: "Đóng các lệnh đang lời",
+    description: "Chỉ đóng các vị thế đang lãi (đúng magic và ký hiệu của bot này).",
   },
   {
     type: "CLOSE_LOSING",
-    label: "Close losing positions",
-    description: "Closes only positions currently at a loss (magic and symbol of this bot).",
+    label: "Đóng các lệnh đang lỗ",
+    description: "Chỉ đóng các vị thế đang lỗ (đúng magic và ký hiệu của bot này).",
   },
   {
     type: "CLOSE_ALL",
     scope: "POSITIONS",
-    label: "Close open positions",
-    description: "Closes every open position of this bot.",
+    label: "Đóng mọi vị thế đang mở",
+    description: "Đóng mọi vị thế đang mở của bot này.",
   },
   {
     type: "CLOSE_ALL",
     scope: "PENDING",
-    label: "Delete pending orders",
-    description: "Deletes every pending order of this bot.",
+    label: "Xoá mọi lệnh chờ",
+    description: "Xoá mọi lệnh chờ của bot này.",
   },
   {
     type: "CLOSE_ALL",
     scope: "BOTH",
-    label: "Close positions and pending orders",
-    description: "Closes every position and deletes every pending order of this bot.",
+    label: "Đóng vị thế và xoá lệnh chờ",
+    description: "Đóng mọi vị thế và xoá mọi lệnh chờ của bot này.",
   },
 ];
 
@@ -191,23 +191,23 @@ export function CommandControls({
             : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`,
       }),
     onSuccess: (result, variables) => {
-      toast.success("Command queued", {
+      toast.success("Đã gửi lệnh", {
         description: result.duplicate
-          ? "An identical command already exists; the original was returned."
-          : `${variables.type.replaceAll("_", " ")} is waiting for delivery. Final state is verified by the EA.`,
+          ? "Đã có lệnh giống hệt đang chờ; hệ thống trả về lệnh gốc."
+          : `${variables.type.replaceAll("_", " ")} đang chờ gửi tới EA. Trạng thái cuối do EA xác nhận.`,
       });
       void invalidate();
     },
     onError: (error, variables) => {
       if (variables.type === "SET_MODE") setRequestedMode(null);
-      toast.error("Command rejected", { description: errorMessage(error) });
+      toast.error("Lệnh bị từ chối", { description: errorMessage(error) });
     },
   });
 
   function send(type: string, scope?: CloseScope, mode?: "AUTO" | "HALF_MANUAL") {
     if (isOffline) {
-      toast.error("Bot is offline", {
-        description: "Commands unlock after the EA sends a fresh heartbeat.",
+      toast.error("Bot đang ngoại tuyến", {
+        description: "Lệnh sẽ mở khoá khi EA gửi heartbeat mới.",
       });
       return;
     }
@@ -222,12 +222,12 @@ export function CommandControls({
   }
 
   const pendingType = mutation.isPending ? mutation.variables?.type : undefined;
-  const offlineTitle = "Bot is offline — controls unlock when the EA heartbeat is fresh";
+  const offlineTitle = "Bot ngoại tuyến — điều khiển mở khoá khi heartbeat của EA còn mới";
 
   const primary = (() => {
     if (state === "RUNNING") {
       return {
-        label: "Pause",
+        label: "Tạm dừng",
         icon: Pause,
         type: "PAUSE",
         allowed: canPause,
@@ -236,7 +236,7 @@ export function CommandControls({
     }
     if (state === "PAUSED") {
       return {
-        label: "Resume",
+        label: "Tiếp tục",
         icon: Play,
         type: "RESUME",
         allowed: canStart,
@@ -244,7 +244,7 @@ export function CommandControls({
       };
     }
     return {
-      label: tradingMode === "HALF_MANUAL" ? "Start one cycle" : "Start",
+      label: tradingMode === "HALF_MANUAL" ? "Chạy 1 chu kỳ" : "Bắt đầu",
       icon: Play,
       type: "START",
       allowed: canStart,
@@ -258,8 +258,8 @@ export function CommandControls({
   const primaryShortLabel =
     primary.type === "START"
       ? tradingMode === "HALF_MANUAL"
-        ? "1 cycle"
-        : "Start"
+        ? "1 chu kỳ"
+        : "Chạy"
       : primary.label;
 
   // Phone: small square tile per function (icon over label, whole tile is the
@@ -282,9 +282,9 @@ export function CommandControls({
             ? offlineTitle
             : primary.allowed
               ? primary.type === "PAUSE"
-                ? "Pause: no new entries and the pending grid is cancelled; open positions keep being managed. Use Force stop to close everything immediately."
+                ? "Tạm dừng: không mở lệnh mới và huỷ lưới lệnh chờ; các vị thế đang mở vẫn được quản lý. Dùng Dừng khẩn cấp để đóng tất cả ngay."
                 : undefined
-              : `Requires ${primary.capability} permission on this account`
+              : `Cần quyền ${primary.capability} trên tài khoản này`
         }
       >
         {pendingType === primary.type ? (
@@ -307,16 +307,16 @@ export function CommandControls({
             variant="outline"
             className={tileClass}
             disabled={!canClose || isOffline || busyState || mutation.isPending}
-            title={isOffline ? offlineTitle : canClose ? undefined : "Requires CLOSE permission on this account"}
+            title={isOffline ? offlineTitle : canClose ? undefined : "Cần quyền CLOSE trên tài khoản này"}
           >
             <XCircle className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
-            <span className="sm:hidden">Close</span>
-            <span className="hidden sm:inline">Close exposure</span>
+            <span className="sm:hidden">Đóng</span>
+            <span className="hidden sm:inline">Đóng lệnh</span>
             <ChevronDown className="hidden h-3.5 w-3.5 opacity-70 sm:inline" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuLabel>Scoped to this bot</DropdownMenuLabel>
+          <DropdownMenuLabel>Chỉ áp dụng cho bot này</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {CLOSE_ACTIONS.map((action) => (
             <DropdownMenuItem
@@ -339,8 +339,8 @@ export function CommandControls({
           isOffline
             ? offlineTitle
             : canStop
-              ? "Force stop: closes every position and pending order immediately"
-              : "Requires STOP permission on this account"
+              ? "Dừng khẩn cấp: đóng mọi vị thế và lệnh chờ ngay lập tức"
+              : "Cần quyền STOP trên tài khoản này"
         }
       >
         {pendingType === "FORCE_STOP" ? (
@@ -348,7 +348,7 @@ export function CommandControls({
         ) : (
           <CircleStop className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
         )}
-        Force stop
+        Dừng khẩn cấp
       </Button>
 
       <div
@@ -357,13 +357,13 @@ export function CommandControls({
           isOffline
             ? offlineTitle
             : canConfig
-              ? "Auto: loop cycles. Half-manual: one cycle per Start, then stop."
-              : "Requires CONFIG permission on this account"
+              ? "Tự động: lặp lại các chu kỳ. Bán thủ công: mỗi lần Bắt đầu chạy đúng một chu kỳ rồi dừng."
+              : "Cần quyền CONFIG trên tài khoản này"
         }
       >
         {/* Mobile tile labels (desktop uses the side labels below). */}
         <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:hidden">
-          Mode
+          Chế độ
           {modePending ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
         </span>
         <span
@@ -372,7 +372,7 @@ export function CommandControls({
             displayMode === "HALF_MANUAL" ? "text-foreground" : "text-muted-foreground",
           )}
         >
-          {displayMode === "AUTO" ? "Auto" : "Half-manual"}
+          {displayMode === "AUTO" ? "Tự động" : "Bán thủ công"}
         </span>
         <span
           className={cn(
@@ -380,20 +380,20 @@ export function CommandControls({
             displayMode === "HALF_MANUAL" ? "text-foreground" : "text-muted-foreground",
           )}
         >
-          Half-manual
+          Bán thủ công
         </span>
         <span className="flex items-center gap-2">
           {modePending ? (
             <span className="hidden items-center gap-1 text-[11px] text-muted-foreground sm:flex">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Confirming…
+              Đang xác nhận…
             </span>
           ) : null}
           <Switch
             checked={displayMode === "AUTO"}
             onCheckedChange={onModeCheckedChange}
             disabled={!canConfig || isOffline || busyState || mutation.isPending || modePending}
-            aria-label="Trading mode"
+            aria-label="Chế độ giao dịch"
           />
         </span>
         <span
@@ -402,31 +402,30 @@ export function CommandControls({
             displayMode === "AUTO" ? "text-foreground" : "text-muted-foreground",
           )}
         >
-          Auto
+          Tự động
         </span>
       </div>
 
       {isOffline ? (
         <p className="col-span-full order-last text-xs text-amber-300 sm:basis-full">
-          Bot offline — commands are locked until the EA sends a fresh heartbeat. The status
-          shown is the last state the EA actually reported.
+          Bot ngoại tuyến — lệnh bị khoá cho tới khi EA gửi heartbeat mới. Trạng thái hiển thị
+          là trạng thái cuối EA thực sự báo cáo.
         </p>
       ) : null}
 
       <AlertDialog open={closeAction !== null} onOpenChange={(open) => !open && setCloseAction(null)}>
         <AlertDialogContent className="w-[calc(100vw-2rem)]">
           <AlertDialogHeader>
-            <AlertDialogTitle>{closeAction?.label ?? "Close exposure"}?</AlertDialogTitle>
+            <AlertDialogTitle>{closeAction?.label ?? "Đóng lệnh"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              {closeAction?.description} This sends a command for <strong>{botName}</strong>. The
-              command is only marked complete after the EA reports zero remaining positions in
-              scope. If anything remains, the command fails with the remaining counts. While the bot
-              is running it may re-arm its grid immediately, so pause it first if the close should
-              stick.
+              {closeAction?.description} Thao tác này gửi một lệnh cho <strong>{botName}</strong>. Lệnh
+              chỉ được đánh dấu hoàn thành khi EA báo cáo không còn vị thế nào trong phạm vi. Nếu còn
+              sót, lệnh thất bại kèm số lượng còn lại. Khi bot đang chạy, lưới có thể dựng lại ngay
+              sau khi đóng, nên hãy tạm dừng bot trước nếu muốn giữ nguyên việc đóng.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Huỷ</AlertDialogCancel>
             <Button
               variant="destructive"
               disabled={mutation.isPending}
@@ -435,7 +434,7 @@ export function CommandControls({
                 setCloseAction(null);
               }}
             >
-              Send close command
+              Gửi lệnh đóng
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -444,15 +443,14 @@ export function CommandControls({
       <AlertDialog open={forceStop} onOpenChange={setForceStop}>
         <AlertDialogContent className="w-[calc(100vw-2rem)]">
           <AlertDialogHeader>
-            <AlertDialogTitle>Force stop {botName}?</AlertDialogTitle>
+            <AlertDialogTitle>Dừng khẩn cấp {botName}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Every open position and pending order with this bot&apos;s magic and symbol is closed
-              immediately, then the bot stops. Nothing waits for the current cycle. This cannot be
-              undone.
+              Mọi vị thế đang mở và lệnh chờ đúng magic + ký hiệu của bot này sẽ bị đóng ngay, sau đó
+              bot dừng. Không chờ chu kỳ hiện tại kết thúc. Thao tác này không thể hoàn tác.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Huỷ</AlertDialogCancel>
             <Button
               variant="destructive"
               disabled={mutation.isPending}
@@ -461,7 +459,7 @@ export function CommandControls({
                 setForceStop(false);
               }}
             >
-              Force stop and close all
+              Dừng khẩn cấp và đóng tất cả
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

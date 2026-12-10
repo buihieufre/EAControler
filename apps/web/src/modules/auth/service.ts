@@ -29,13 +29,13 @@ export async function loginUser(
   const emailKey = `login:email:${input.email.trim().toLowerCase()}`;
   const ipLimit = checkRateLimit(ipKey, 30, 10 * 60 * 1000);
   if (!ipLimit.allowed) {
-    throw new ApiError(429, "RATE_LIMITED", "Too many login attempts. Try again later.", {
+    throw new ApiError(429, "RATE_LIMITED", "Quá nhiều lần đăng nhập. Vui lòng thử lại sau.", {
       retryAfterSeconds: ipLimit.retryAfterSeconds,
     });
   }
   const emailLimit = checkRateLimit(emailKey, 8, 5 * 60 * 1000);
   if (!emailLimit.allowed) {
-    throw new ApiError(429, "RATE_LIMITED", "Too many login attempts. Try again later.", {
+    throw new ApiError(429, "RATE_LIMITED", "Quá nhiều lần đăng nhập. Vui lòng thử lại sau.", {
       retryAfterSeconds: emailLimit.retryAfterSeconds,
     });
   }
@@ -43,7 +43,7 @@ export async function loginUser(
   const user = await authenticateCredentials(input.email, input.password);
   if (!user) {
     logger.warn("login_failed", { email: input.email.trim().toLowerCase(), ip });
-    throw new UnauthenticatedError("Invalid email or password");
+    throw new UnauthenticatedError("Email hoặc mật khẩu không đúng");
   }
 
   const membership = await prisma.teamMembership.findFirst({
@@ -53,7 +53,7 @@ export async function loginUser(
   });
   if (!membership) {
     logger.warn("login_no_membership", { userId: user.id, ip });
-    throw new ApiError(403, "FORBIDDEN", "Your account is not assigned to a team");
+    throw new ApiError(403, "FORBIDDEN", "Tài khoản của bạn chưa được gán vào team nào");
   }
 
   const session = await createSession(user.id, ip, userAgent);

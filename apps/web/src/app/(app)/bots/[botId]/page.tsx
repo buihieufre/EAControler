@@ -34,13 +34,16 @@ import {
 } from "@/components/ui/table";
 import { apiGet, errorMessage } from "@/lib/client/api";
 import {
+  botStateLabel,
   formatDate,
   formatMoney,
   formatNumber,
   formatPercent,
   formatPrice,
+  orderTypeLabel,
   plClass,
   relativeTime,
+  sideLabel,
 } from "@/lib/client/format";
 import { useMe } from "@/lib/client/hooks";
 import type { BotDetail, ConfigurationData } from "@/lib/client/types";
@@ -124,32 +127,32 @@ export default function BotDetailPage() {
       <PageHeader
         title={bot.name}
         backHref="/bots"
-        backLabel="All bots"
+        backLabel="Tất cả bot"
         description={
           <span className="flex flex-wrap items-center gap-2">
             <StatusBadge status={bot.actualState} />
             <Badge variant="outline">
-              {bot.tradingMode === "HALF_MANUAL" ? "Half-manual" : "Auto"}
+              {bot.tradingMode === "HALF_MANUAL" ? "Bán thủ công" : "Tự động"}
             </Badge>
             {bot.desiredState === "STOPPED" &&
             (bot.actualState === "RUNNING" || bot.actualState === "PAUSED") ? (
               <span className="text-xs uppercase tracking-wide text-amber-400">
-                Stopping after the current cycle
+                Sẽ dừng sau chu kỳ hiện tại
               </span>
             ) : bot.tradingMode === "HALF_MANUAL" && bot.actualState === "STOPPED" ? (
               <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                Idle: Start runs one cycle
+                Đang chờ: Bắt đầu chạy một chu kỳ
               </span>
             ) : (
               <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                Desired: {bot.desiredState}
+                Mong muốn: {botStateLabel(bot.desiredState)}
               </span>
             )}
             <span>
               {bot.symbol} · {bot.account.login} @ {bot.account.server}
             </span>
             <Badge variant={bot.configInSync ? "success" : "warning"}>
-              {bot.configInSync ? "Config in sync" : "Config not confirmed"}
+              {bot.configInSync ? "Cấu hình đã đồng bộ" : "Cấu hình chưa xác nhận"}
             </Badge>
           </span>
         }
@@ -162,7 +165,7 @@ export default function BotDetailPage() {
               disabled={query.isFetching}
             >
               <RefreshCw className={query.isFetching ? "animate-spin" : undefined} />
-              Refresh
+              Làm mới
             </Button>
             {me.data?.role === "ADMIN" ? (
               <EditBotDialog botId={bot.id} name={bot.name} strategy={bot.strategy} />
@@ -184,11 +187,11 @@ export default function BotDetailPage() {
         <div className="flex items-start gap-3 rounded-lg border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-100">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <p className="font-medium">The EA is not reporting</p>
+            <p className="font-medium">EA không báo cáo</p>
             <p className="text-amber-200/80">
-              Commands are locked until the EA reports again, so nothing on this page pretends a
-              new state was applied. Check that the terminal is running, the EA is attached with
-              the correct bot key and magic, and the agent is connected. Last heartbeat:{" "}
+              Lệnh bị khoá cho tới khi EA báo cáo lại, nên trang này không khẳng định trạng thái mới
+              nào đã được áp dụng. Kiểm tra terminal đang chạy, EA đã gắn đúng bot key và magic, và
+              agent đã kết nối. Heartbeat cuối:{" "}
               {relativeTime(bot.instance?.lastHeartbeatAt ?? null)}.
             </p>
           </div>
@@ -199,7 +202,7 @@ export default function BotDetailPage() {
         <div className="flex items-start gap-3 rounded-lg border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <p className="font-medium">Last EA error</p>
+            <p className="font-medium">Lỗi EA gần nhất</p>
             <p className="break-words text-red-200/90">{bot.instance.lastError}</p>
           </div>
         </div>
@@ -207,37 +210,37 @@ export default function BotDetailPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Floating P&L"
+          label="Lãi/lỗ thả nổi"
           value={
             <span className={plClass(bot.performance.floatingPl)}>
               {formatMoney(bot.performance.floatingPl, currency, { signed: true })}
             </span>
           }
-          hint={`${bot.positions.length} open position(s)`}
+          hint={`${bot.positions.length} vị thế đang mở`}
           icon={TrendingUp}
           tone={bot.performance.floatingPl >= 0 ? "success" : "destructive"}
         />
         <StatCard
-          label="Closed P&L"
+          label="Lãi/lỗ đã chốt"
           value={
             <span className={plClass(bot.performance.closedProfit)}>
               {formatMoney(bot.performance.closedProfit, currency, { signed: true })}
             </span>
           }
-          hint={`${bot.performance.tradeCount} recorded trade(s)`}
+          hint={`${bot.performance.tradeCount} lệnh đã ghi nhận`}
           icon={Wallet}
           tone={bot.performance.closedProfit >= 0 ? "success" : "destructive"}
         />
         <StatCard
-          label="Win rate (recent)"
+          label="Tỷ lệ thắng (gần đây)"
           value={bot.performance.winRate === null ? "—" : formatPercent(bot.performance.winRate)}
-          hint="Based on the last 50 closed trades"
+          hint="Tính trên 50 lệnh đã đóng gần nhất"
           icon={BotIcon}
         />
         <StatCard
-          label="Runtime config"
+          label="Cấu hình runtime"
           value={`v${bot.runtimeConfigVersion}`}
-          hint={bot.instance ? `EA reports v${bot.instance.runtimeConfigVersion}` : "No EA instance yet"}
+          hint={bot.instance ? `EA báo cáo v${bot.instance.runtimeConfigVersion}` : "Chưa có EA instance"}
           icon={KeyRound}
           tone={bot.configInSync ? "success" : "warning"}
         />
@@ -245,47 +248,47 @@ export default function BotDetailPage() {
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="positions">Exposure</TabsTrigger>
-          <TabsTrigger value="trades">Trades</TabsTrigger>
-          <TabsTrigger value="configuration">Configuration</TabsTrigger>
-          <TabsTrigger value="commands">Commands</TabsTrigger>
-          <TabsTrigger value="logs">Logs</TabsTrigger>
+          <TabsTrigger value="overview">Tổng quan</TabsTrigger>
+          <TabsTrigger value="positions">Vị thế</TabsTrigger>
+          <TabsTrigger value="trades">Lịch sử lệnh</TabsTrigger>
+          <TabsTrigger value="configuration">Cấu hình</TabsTrigger>
+          <TabsTrigger value="commands">Lệnh</TabsTrigger>
+          <TabsTrigger value="logs">Nhật ký</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
           <div className="grid gap-4 xl:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>Account &amp; terminal</CardTitle>
-                <CardDescription>Where this bot runs and which account it trades.</CardDescription>
+                <CardTitle>Tài khoản &amp; terminal</CardTitle>
+                <CardDescription>Bot này chạy ở đâu và giao dịch trên tài khoản nào.</CardDescription>
               </CardHeader>
               <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
-                <Detail label="Account">
+                <Detail label="Tài khoản">
                   <Link href={`/accounts/${bot.account.id}`} className="hover:text-primary">
                     {bot.account.login}
                   </Link>
                 </Detail>
                 <Detail label="Broker / server" value={`${bot.account.broker} · ${bot.account.server}`} />
-                <Detail label="Balance / equity">
+                <Detail label="Số dư / Equity">
                   {formatMoney(bot.account.balance, currency)} / {formatMoney(bot.account.equity, currency)}
                 </Detail>
-                <Detail label="Leverage" value={`1:${bot.account.leverage}`} />
+                <Detail label="Đòn bẩy" value={`1:${bot.account.leverage}`} />
                 <Detail label="VPS">
                   <Link href={`/vps/${bot.terminal.vpsId}`} className="hover:text-primary">
                     {bot.terminal.vpsName}
                   </Link>
                 </Detail>
                 <Detail label="Terminal key" value={<span className="font-mono text-xs">{bot.terminal.terminalKey}</span>} />
-                <Detail label="Terminal status" value={<StatusBadge status={bot.terminal.status} />} />
-                <Detail label="Terminal version" value={bot.terminal.version ?? "—"} />
+                <Detail label="Trạng thái terminal" value={<StatusBadge status={bot.terminal.status} />} />
+                <Detail label="Phiên bản terminal" value={bot.terminal.version ?? "—"} />
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader>
                 <CardTitle>EA instance</CardTitle>
-                <CardDescription>Instance identity is the EA instance ID, not the magic alone.</CardDescription>
+                <CardDescription>Định danh instance là EA instance ID, không chỉ dựa vào magic.</CardDescription>
               </CardHeader>
               <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
                 {bot.instance ? (
@@ -294,20 +297,20 @@ export default function BotDetailPage() {
                       label="EA instance ID"
                       value={<span className="break-all font-mono text-xs">{bot.instance.eaInstanceId}</span>}
                     />
-                    <Detail label="Status" value={<StatusBadge status={bot.instance.status} />} />
-                    <Detail label="EA version" value={bot.instance.version ?? "—"} />
-                    <Detail label="Symbol reported" value={bot.instance.symbol} />
-                    <Detail label="Config version" value={`v${bot.instance.runtimeConfigVersion}`} />
-                    <Detail label="Last heartbeat" value={relativeTime(bot.instance.lastHeartbeatAt)} />
-                    <Detail label="Connected" value={formatDate(bot.instance.connectedAt)} />
-                    <Detail label="Last error" value={bot.instance.lastError ?? "None"} />
+                    <Detail label="Trạng thái" value={<StatusBadge status={bot.instance.status} />} />
+                    <Detail label="Phiên bản EA" value={bot.instance.version ?? "—"} />
+                    <Detail label="Ký hiệu EA báo cáo" value={bot.instance.symbol} />
+                    <Detail label="Phiên bản config" value={`v${bot.instance.runtimeConfigVersion}`} />
+                    <Detail label="Heartbeat cuối" value={relativeTime(bot.instance.lastHeartbeatAt)} />
+                    <Detail label="Kết nối lúc" value={formatDate(bot.instance.connectedAt)} />
+                    <Detail label="Lỗi gần nhất" value={bot.instance.lastError ?? "Không có"} />
                   </>
                 ) : (
                   <div className="sm:col-span-2">
                     <EmptyState
                       icon={BotIcon}
-                      title="No EA instance registered"
-                      description="Attach PlatformBridgeEA to a chart on the terminal and enter the bot key and magic shown below."
+                      title="Chưa đăng ký EA instance"
+                      description="Gắn PlatformBridgeEA lên một chart trên terminal và nhập bot key + magic hiển thị bên dưới."
                     />
                   </div>
                 )}
@@ -317,32 +320,32 @@ export default function BotDetailPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>EA setup</CardTitle>
+              <CardTitle>Thiết lập EA</CardTitle>
               <CardDescription>
-                Init-only inputs are read when the EA starts. Runtime settings are managed in the
-                Configuration tab.
+                Các input lúc khởi tạo chỉ được đọc khi EA bắt đầu. Cài đặt runtime quản lý ở tab
+                Cấu hình.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
                 <Detail
-                  label="Bot key (sensitive)"
+                  label="Bot key (nhạy cảm)"
                   value={<span className="break-all font-mono text-xs">{bot.botKey}</span>}
                 />
                 <Detail label="Magic number" value={<span className="numeric font-mono">{bot.magicNumber}</span>} />
-                <Detail label="Symbol" value={bot.symbol} />
+                <Detail label="Ký hiệu" value={bot.symbol} />
                 <Detail label="Terminal key" value={<span className="font-mono text-xs">{bot.terminal.terminalKey}</span>} />
                 <Detail label="Bot ID" value={<span className="break-all font-mono text-xs">{bot.id}</span>} />
-                <Detail label="Agent local URL" value={<span className="font-mono text-xs">http://127.0.0.1:&lt;agent port&gt;</span>} />
+                <Detail label="URL local của agent" value={<span className="font-mono text-xs">http://127.0.0.1:&lt;agent port&gt;</span>} />
               </div>
               <div className="rounded-md border border-border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-                <p className="font-medium text-foreground">Attach checklist</p>
+                <p className="font-medium text-foreground">Danh sách kiểm tra gắn EA</p>
                 <ol className="mt-1 list-decimal space-y-1 pl-4">
-                  <li>In MT5, allow WebRequest for the local agent URL (Tools → Options → Expert Advisors).</li>
-                  <li>Attach <span className="font-mono">PlatformBridgeEA</span> to a chart for this symbol.</li>
-                  <li>Enter the bot key, terminal key, magic number and the agent&apos;s local token.</li>
-                  <li>Keep <span className="font-mono">EaInstanceSuffix</span> unique if the same bot ever runs twice.</li>
-                  <li>Confirm the bot state changes from Offline to Stopped and the config version matches.</li>
+                  <li>Trong MT5, cho phép WebRequest tới URL local của agent (Tools → Options → Expert Advisors).</li>
+                  <li>Gắn <span className="font-mono">PlatformBridgeEA</span> lên chart của ký hiệu này.</li>
+                  <li>Nhập bot key, terminal key, magic number và local token của agent.</li>
+                  <li>Giữ <span className="font-mono">EaInstanceSuffix</span> duy nhất nếu cùng một bot chạy hai nơi.</li>
+                  <li>Xác nhận trạng thái bot chuyển từ Ngoại tuyến sang Đã dừng và phiên bản config khớp nhau.</li>
                 </ol>
               </div>
             </CardContent>
@@ -352,27 +355,27 @@ export default function BotDetailPage() {
         <TabsContent value="positions" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Open positions</CardTitle>
-              <CardDescription>Scoped to this bot by symbol and magic. Values are the latest snapshots.</CardDescription>
+              <CardTitle>Vị thế đang mở</CardTitle>
+              <CardDescription>Chỉ tính của bot này theo ký hiệu + magic. Số liệu là snapshot mới nhất.</CardDescription>
             </CardHeader>
             <CardContent className="px-0 pb-0">
               {bot.positions.length === 0 ? (
                 <div className="px-5 pb-5">
-                  <EmptyState title="No open positions" />
+                  <EmptyState title="Không có vị thế đang mở" />
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Ticket</TableHead>
-                      <TableHead>Symbol</TableHead>
-                      <TableHead>Side</TableHead>
-                      <TableHead className="text-right">Volume</TableHead>
-                      <TableHead className="text-right">Open</TableHead>
-                      <TableHead className="text-right">Current</TableHead>
+                      <TableHead>Mã lệnh</TableHead>
+                      <TableHead>Ký hiệu</TableHead>
+                      <TableHead>Chiều</TableHead>
+                      <TableHead className="text-right">Khối lượng</TableHead>
+                      <TableHead className="text-right">Giá mở</TableHead>
+                      <TableHead className="text-right">Giá hiện tại</TableHead>
                       <TableHead className="text-right">SL / TP</TableHead>
                       <TableHead className="text-right">P&L</TableHead>
-                      <TableHead className="text-right">Opened</TableHead>
+                      <TableHead className="text-right">Thời gian mở</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -382,7 +385,7 @@ export default function BotDetailPage() {
                         <TableCell className="font-medium">{position.symbol}</TableCell>
                         <TableCell>
                           <Badge variant={position.side === "BUY" ? "success" : "destructive"}>
-                            {position.side}
+                            {sideLabel(position.side)}
                           </Badge>
                         </TableCell>
                         <TableCell className="numeric text-right">{formatNumber(position.volume)}</TableCell>
@@ -407,23 +410,23 @@ export default function BotDetailPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Pending orders</CardTitle>
+              <CardTitle>Lệnh chờ</CardTitle>
             </CardHeader>
             <CardContent className="px-0 pb-0">
               {bot.pendingOrders.length === 0 ? (
                 <div className="px-5 pb-5">
-                  <EmptyState title="No pending orders" />
+                  <EmptyState title="Không có lệnh chờ" />
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Ticket</TableHead>
-                      <TableHead>Symbol</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead className="text-right">Volume</TableHead>
-                      <TableHead className="text-right">Price</TableHead>
-                      <TableHead className="text-right">Placed</TableHead>
+                      <TableHead>Mã lệnh</TableHead>
+                      <TableHead>Ký hiệu</TableHead>
+                      <TableHead>Loại</TableHead>
+                      <TableHead className="text-right">Khối lượng</TableHead>
+                      <TableHead className="text-right">Giá</TableHead>
+                      <TableHead className="text-right">Thời gian đặt</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -431,7 +434,7 @@ export default function BotDetailPage() {
                       <TableRow key={order.id}>
                         <TableCell className="numeric font-mono text-xs">{order.ticket}</TableCell>
                         <TableCell>{order.symbol}</TableCell>
-                        <TableCell className="text-xs">{order.orderType.replaceAll("_", " ")}</TableCell>
+                        <TableCell className="text-xs">{orderTypeLabel(order.orderType).replaceAll("_", " ")}</TableCell>
                         <TableCell className="numeric text-right">{formatNumber(order.volume)}</TableCell>
                         <TableCell className="numeric text-right">{formatPrice(order.price)}</TableCell>
                         <TableCell className="text-right text-xs text-muted-foreground">
@@ -449,26 +452,26 @@ export default function BotDetailPage() {
         <TabsContent value="trades">
           <Card>
             <CardHeader>
-              <CardTitle>Closed trades</CardTitle>
-              <CardDescription>Last 50 trades attributed to this bot.</CardDescription>
+              <CardTitle>Lịch sử lệnh đã đóng</CardTitle>
+              <CardDescription>50 lệnh gần nhất của bot này.</CardDescription>
             </CardHeader>
             <CardContent className="px-0 pb-0">
               {bot.trades.length === 0 ? (
                 <div className="px-5 pb-5">
-                  <EmptyState title="No closed trades" />
+                  <EmptyState title="Không có lệnh đã đóng" />
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Ticket</TableHead>
-                      <TableHead>Symbol</TableHead>
-                      <TableHead>Side</TableHead>
-                      <TableHead className="text-right">Volume</TableHead>
-                      <TableHead className="text-right">Entry</TableHead>
-                      <TableHead className="text-right">Exit</TableHead>
-                      <TableHead className="text-right">Profit</TableHead>
-                      <TableHead className="text-right">Closed</TableHead>
+                      <TableHead>Mã lệnh</TableHead>
+                      <TableHead>Ký hiệu</TableHead>
+                      <TableHead>Chiều</TableHead>
+                      <TableHead className="text-right">Khối lượng</TableHead>
+                      <TableHead className="text-right">Giá vào</TableHead>
+                      <TableHead className="text-right">Giá ra</TableHead>
+                      <TableHead className="text-right">Lãi/lỗ</TableHead>
+                      <TableHead className="text-right">Thời gian đóng</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -477,7 +480,7 @@ export default function BotDetailPage() {
                         <TableCell className="numeric font-mono text-xs">{trade.ticket}</TableCell>
                         <TableCell>{trade.symbol}</TableCell>
                         <TableCell>
-                          <Badge variant={trade.side === "BUY" ? "success" : "destructive"}>{trade.side}</Badge>
+                          <Badge variant={trade.side === "BUY" ? "success" : "destructive"}>{sideLabel(trade.side)}</Badge>
                         </TableCell>
                         <TableCell className="numeric text-right">{formatNumber(trade.volume)}</TableCell>
                         <TableCell className="numeric text-right">{formatPrice(trade.entryPrice)}</TableCell>
@@ -515,26 +518,27 @@ export default function BotDetailPage() {
         <TabsContent value="commands">
           <Card>
             <CardHeader>
-              <CardTitle>Recent commands</CardTitle>
+              <CardTitle>Lệnh gần đây</CardTitle>
               <CardDescription>
-                Full lifecycle from pending to a verified terminal state. Sending is not success.
+                Toàn bộ vòng đời từ đang chờ tới trạng thái cuối đã xác minh. Gửi đi không có
+                nghĩa là thành công.
               </CardDescription>
             </CardHeader>
             <CardContent className="px-0 pb-0">
               {bot.commands.length === 0 ? (
                 <div className="px-5 pb-5">
-                  <EmptyState title="No commands yet" description="Start, pause, stop or close this bot to see the lifecycle." />
+                  <EmptyState title="Chưa có lệnh nào" description="Bắt đầu, tạm dừng, dừng hoặc đóng bot này để xem vòng đời lệnh." />
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Type</TableHead>
-                      <TableHead>State</TableHead>
-                      <TableHead>Requested by</TableHead>
-                      <TableHead>Created</TableHead>
-                      <TableHead>Completed</TableHead>
-                      <TableHead>Detail</TableHead>
+                      <TableHead>Loại lệnh</TableHead>
+                      <TableHead>Trạng thái</TableHead>
+                      <TableHead>Người gửi</TableHead>
+                      <TableHead>Thời gian tạo</TableHead>
+                      <TableHead>Hoàn thành lúc</TableHead>
+                      <TableHead>Chi tiết</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -544,7 +548,7 @@ export default function BotDetailPage() {
                         <TableCell>
                           <StatusBadge status={command.state} />
                         </TableCell>
-                        <TableCell className="text-xs">{command.requestedBy?.name ?? "System"}</TableCell>
+                        <TableCell className="text-xs">{command.requestedBy?.name ?? "Hệ thống"}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {formatDate(command.createdAt)}
                         </TableCell>
@@ -574,12 +578,12 @@ export default function BotDetailPage() {
         <TabsContent value="logs">
           <Card>
             <CardHeader>
-              <CardTitle>Agent logs for this terminal&apos;s VPS</CardTitle>
-              <CardDescription>Diagnostics reported by the agent, newest first.</CardDescription>
+              <CardTitle>Nhật ký agent của VPS chứa terminal này</CardTitle>
+              <CardDescription>Chẩn đoán do agent báo cáo, mới nhất trước.</CardDescription>
             </CardHeader>
             <CardContent>
               {bot.logs.length === 0 ? (
-                <EmptyState title="No logs" />
+                <EmptyState title="Không có nhật ký" />
               ) : (
                 <ul className="space-y-2">
                   {bot.logs.map((log) => (
