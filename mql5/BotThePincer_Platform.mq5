@@ -786,6 +786,30 @@ int CloseBotPositionsByProfit(const bool profitable)
    return CountBotPositionsByProfit(profitable);
 }
 
+// Half-manual "cycle already done" flag survives an EA restart via a terminal
+// global variable, so a restart cannot silently run an extra cycle.
+string HalfManualMarkerName()
+{
+   string name = "PBR_HM_" + IntegerToString(gMagic) + "_" + gSymbol;
+   if(StringLen(name) > 63) name = StringSubstr(name, 0, 63);
+   return name;
+}
+
+bool HalfManualDoneStored()
+{
+   string name = HalfManualMarkerName();
+   return (GlobalVariableCheck(name) && GlobalVariableGet(name) > 0.5);
+}
+
+void SetHalfManualDone(const bool done)
+{
+   gHalfManualDone = done;
+   string name = HalfManualMarkerName();
+   if(done) GlobalVariableSet(name, 1.0);
+   else     GlobalVariableDel(name);
+   GlobalVariablesFlush();
+}
+
 // ─────────────────────────── Command execution ───────────────────────────
 
 void ExecuteCommand(const string commandId, const string commandType, const string payload)
@@ -801,7 +825,7 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
 
    if(commandType == "START" || commandType == "RESUME")
    {
-      gHalfManualDone = false;
+      SetHalfManualDone(false);
       gState = STATE_RUNNING;
    }
    else if(commandType == "PAUSE")
@@ -812,14 +836,14 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
    {
       // Graceful: block new cycles, let the running cycle finish on its own.
       gDesiredState = STATE_STOPPED;
-      if(gTradingMode == "HALF_MANUAL") gHalfManualDone = true;
+      if(gTradingMode == "HALF_MANUAL") SetHalfManualDone(true);
       if(CountBotPositions() == 0 && CountBotOrders() == 0)
          gState = STATE_STOPPED;
    }
    else if(commandType == "FORCE_STOP")
    {
       gDesiredState = STATE_STOPPED;
-      gHalfManualDone = true;
+      SetHalfManualDone(true);
       gState = STATE_CLOSING;
       CloseBotPositions();
       DeleteBotOrders();
@@ -858,7 +882,8 @@ void ExecuteCommand(const string commandId, const string commandType, const stri
       if(mode == "AUTO" || mode == "HALF_MANUAL")
       {
          gTradingMode = mode;
-         if(mode == "AUTO") gHalfManualDone = false;
+         if(mode == "AUTO") SetHalfManualDone(false);
+         else if(HalfManualDoneStored()) gHalfManualDone = true;
          Print("Trading mode set to ", mode);
       }
       else
@@ -1035,7 +1060,10 @@ void ReconcileTradingMode(const string response)
    if(mode != gTradingMode)
       Print("Trading mode: ", mode);
    gTradingMode = mode;
-   if(mode == "AUTO") gHalfManualDone = false;
+   if(mode == "AUTO")
+      SetHalfManualDone(false);
+   else if(HalfManualDoneStored())
+      gHalfManualDone = true; // survive an EA restart after the one cycle
 }
 
 void Register()
@@ -1059,8 +1087,10 @@ void Register()
 
    gRegistered = true;
    Print("Registered with local agent as ", gEaInstanceId);
-   ReconcileDesiredState(response);
+   // Mode first: a half-manual bot that already finished its cycle must not
+   // re-arm just because the stored desired state is still RUNNING.
    ReconcileTradingMode(response);
+   ReconcileDesiredState(response);
    ApplyConfigFromResponse(response, true);
    ProcessCommands(response);
 }
@@ -2375,7 +2405,7 @@ void ProcessEngineBody()
       g_cyclePeakPnl  = 0.0;
       ResetT2ExitState();
       // Half-manual runs exactly one cycle per START.
-      if(gTradingMode == "HALF_MANUAL") gHalfManualDone = true;
+      if(gTradingMode == "HALF_MANUAL") SetHalfManualDone(true);
      }
 
    //--- 1b. Platform stop: flat -> really stop (graceful STOP or half-manual done).

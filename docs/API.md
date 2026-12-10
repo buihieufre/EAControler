@@ -60,7 +60,7 @@ valid `mt5_csrf` cookie (double-submit) and send `x-csrf-token`.
 | PATCH | `/bots/:botId` | edit bot |
 | DELETE | `/bots/:botId` | delete bot |
 | GET | `/bots/:botId/commands` | command history (`?page&pageSize`) |
-| POST | `/bots/:botId/commands` | issue command (`START/PAUSE/RESUME/STOP/CLOSE_*/UPDATE_CONFIG`) |
+| POST | `/bots/:botId/commands` | issue command (`START/PAUSE/RESUME/STOP/FORCE_STOP/SET_MODE/CLOSE_*/UPDATE_CONFIG`) |
 | GET | `/bots/:botId/configuration` | current + drafts |
 | POST | `/bots/:botId/configuration/drafts` | create draft |
 | POST | `/bots/:botId/configuration/publish` | publish draft → UPDATE_CONFIG command |

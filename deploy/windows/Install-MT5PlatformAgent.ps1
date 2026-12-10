@@ -28,7 +28,7 @@
   One-time enrollment token issued by the web app (POST /api/v1/vps/{vpsId}/enrollment-token).
 
 .PARAMETER AgentVersion
-  Agent version to install. Default: 1.0.0
+  Agent version to install. Default: 1.0.1
 
 .PARAMETER ReleaseAssetUrl
   Direct download URL of the agent release asset. Defaults to the GitHub release
@@ -61,7 +61,7 @@ param(
   [string]$EnrollmentToken,
 
   [Parameter(Mandatory = $false)]
-  [string]$AgentVersion = "1.0.0",
+  [string]$AgentVersion = "1.0.1",
 
   [Parameter(Mandatory = $false)]
   [string]$ReleaseAssetUrl,

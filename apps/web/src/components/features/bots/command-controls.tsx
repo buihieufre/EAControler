@@ -166,7 +166,7 @@ export function CommandControls({
       };
     }
     return {
-      label: "Start",
+      label: tradingMode === "HALF_MANUAL" ? "Start one cycle" : "Start",
       icon: Play,
       type: "START",
       allowed: canStart,

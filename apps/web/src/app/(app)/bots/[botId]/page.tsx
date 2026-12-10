@@ -92,9 +92,23 @@ export default function BotDetailPage() {
         description={
           <span className="flex flex-wrap items-center gap-2">
             <StatusBadge status={bot.actualState} />
-            <span className="text-xs uppercase tracking-wide text-muted-foreground">
-              Desired: {bot.desiredState}
-            </span>
+            <Badge variant="outline">
+              {bot.tradingMode === "HALF_MANUAL" ? "Half-manual" : "Auto"}
+            </Badge>
+            {bot.desiredState === "STOPPED" &&
+            (bot.actualState === "RUNNING" || bot.actualState === "PAUSED") ? (
+              <span className="text-xs uppercase tracking-wide text-amber-400">
+                Stopping after the current cycle
+              </span>
+            ) : bot.tradingMode === "HALF_MANUAL" && bot.actualState === "STOPPED" ? (
+              <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                Idle: Start runs one cycle
+              </span>
+            ) : (
+              <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                Desired: {bot.desiredState}
+              </span>
+            )}
             <span>
               {bot.symbol} · {bot.account.login} @ {bot.account.server}
             </span>

@@ -11,7 +11,7 @@ PowerShell-based automatic installer (requires elevated PowerShell):
   -GatewayUrl "ws://103.180.135.138:4001" `
   -AppUrl "https://mt5.example.com" `
   -EnrollmentToken "<token-from-web-ui>" `
-  -AgentVersion "1.0.0"
+  -AgentVersion "1.0.1"
 ```
 
 Installer steps:

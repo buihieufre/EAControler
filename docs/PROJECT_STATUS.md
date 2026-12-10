@@ -11,15 +11,15 @@ deployment, compilation or runtime success without recorded evidence.
 | Area | Status | Evidence |
 | --- | --- | --- |
 | Monorepo scaffold (pnpm + Next 15 + Prisma + Socket.IO + agent) | ✅ Complete | `pnpm install` clean |
-| Prisma schema + migrations (`init`, `bot_instance_runtime_config`) | ✅ Applied | `prisma migrate deploy` clean against `mt5_platform` / `mt5_platform_test` |
+| Prisma schema + migrations (`init`, `bot_instance_runtime_config`, `bot_modes_and_stop_commands`) | ✅ Applied | `prisma migrate deploy` clean against `mt5_platform` / `mt5_platform_test` and production Supabase |
 | Shared packages (`@mt5/protocol`, `@mt5/shared-types`, `@mt5/validation`, `@mt5/config`) | ✅ Complete | unit tests pass |
 | Web app (API + pages) | ✅ Complete | typecheck + build pass |
 | Gateway (Socket.IO + dispatcher + sweeper) | ✅ Complete | typecheck passes |
 | Windows Agent (DPAPI, IPC, gateway client) | ✅ Complete | typecheck passes |
-| MQL5 EA (`mql5/PlatformBridgeEA.mq5`) | ⚠️ Written, **not compiled** | No MetaEditor/MSYS2 toolchain on this machine |
+| MQL5 EA (`mql5/PlatformBridgeEA.mq5`) | ✅ Compiled | MetaEditor64: `BotThePincer_Platform.mq5` 0 errors / 0 warnings |
 | PostgreSQL via Docker Compose | ✅ Running | `localhost:5433`, container `mt5-platform-postgres` |
 | Seed script | ✅ Working | `pnpm db:seed` ok, seeded team `operations` |
-| Unit tests | ✅ 39/39 passing | `pnpm test` |
+| Unit tests | ✅ 41/41 passing | `pnpm test` |
 | Integration tests (RBAC + commands) | ✅ 14/14 passing | `pnpm test:integration` vs `mt5_platform_test` |
 | HTTP smoke script | ✅ Passing | `pnpm smoke` (login → me → dashboard → lists → bot detail → realtime token → logout) |
 | Web production build | ✅ Passing | `pnpm --filter @mt5/web build` |
@@ -29,6 +29,7 @@ deployment, compilation or runtime success without recorded evidence.
 | Production web (Render) | ✅ Live | `https://eacontroler.onrender.com/api/v1/health` → `status: ok`, database `up`, gateway `up` (2026-12-10) |
 | Production gateway (Render) | ✅ Live | `https://eacontroler-gateway.onrender.com/health` → `service: mt5-gateway`, `agents: 1` (2026-12-10) |
 | Bot creation flow (UI + API) | ✅ Fixed in `09de77b` | Form now wires `terminalId`/`vpsId` via `setValue` (previously resolver blocked submit silently) and supports pre-creating an OFFLINE terminal by VPS + terminalKey; typecheck + 39/39 unit tests + web build pass |
+| Graceful vs force stop, AUTO / HALF_MANUAL mode, profit-scoped closes | ✅ In `9042272` | `STOP` finishes the active cycle; `FORCE_STOP` closes positions + pendings immediately; `SET_MODE` switches AUTO ↔ HALF_MANUAL (one cycle per START, persisted across EA restarts via MQL5 global variable); `CLOSE_PROFITABLE` / `CLOSE_LOSING` scoped to bot magic + symbol; EA compiles 0/0 |
 
 ## 2. Phase completion
 

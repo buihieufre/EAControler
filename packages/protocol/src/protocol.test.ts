@@ -60,6 +60,26 @@ describe("command payload validation", () => {
         magicNumber: 10001,
       }),
     ).toMatchObject({ scope: "PENDING" });
+
+    expect(
+      validateCommandPayload("CLOSE_PROFITABLE", {
+        symbol: "EURUSD",
+        magicNumber: 10001,
+      }),
+    ).toMatchObject({ scope: "POSITIONS" });
+    expect(
+      validateCommandPayload("CLOSE_LOSING", {
+        symbol: "EURUSD",
+        magicNumber: 10001,
+      }),
+    ).toMatchObject({ scope: "POSITIONS" });
+  });
+
+  it("only accepts AUTO or HALF_MANUAL for SET_MODE", () => {
+    expect(validateCommandPayload("SET_MODE", { mode: "HALF_MANUAL" })).toEqual({
+      mode: "HALF_MANUAL",
+    });
+    expect(() => validateCommandPayload("SET_MODE", { mode: "MANUAL" })).toThrow();
   });
 
   it("requires a close scope on CLOSE_ALL", () => {

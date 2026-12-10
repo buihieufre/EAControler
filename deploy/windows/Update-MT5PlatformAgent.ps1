@@ -4,7 +4,9 @@
 
 .DESCRIPTION
   Stop the agent service, back up the data directory, install a new agent
-  release, re-initialize + re-enroll, then start and verify.
+  release, then start and verify. Existing enrollment and local IPC token are
+  preserved: init/enroll only run when the data directory has no credentials
+  yet (first install or recovery after -KeepData uninstall).
 
 .PARAMETER GatewayUrl
   Gateway WebSocket URL. Default: ws://127.0.0.1:4001
@@ -19,19 +21,19 @@
   Local EA IPC port. Default: 47831
 
 .PARAMETER EnrollmentToken
-  Fresh one-time enrollment token (issued from the web app).
+  One-time enrollment token, only needed when the agent has no stored credentials yet.
 
 .PARAMETER AgentVersion
   Target agent version.
 
 .PARAMETER ReleaseAssetUrl
-  Release asset URL for the target version.
+  Release asset URL (or a local zip path already copied to the VPS).
 
 .PARAMETER BackupDir
   Backup directory. Default: $env:ProgramData\MT5PlatformAgent\backup
 
 .EXAMPLE
-  .\Update-MT5PlatformAgent.ps1 -EnrollmentToken <token> -AgentVersion 1.1.0
+  .\Update-MT5PlatformAgent.ps1 -AgentVersion 1.0.1 -ReleaseAssetUrl C:\Temp\mt5-agent-v1.0.1-win-x64.zip
 
 .NOTES
   Requires an elevated PowerShell session (Administrator).
@@ -50,11 +52,11 @@ param(
   [Parameter(Mandatory = $false)]
   [int]$LocalPort = 47831,
 
-  [Parameter(Mandatory = $true)]
+  [Parameter(Mandatory = $false)]
   [string]$EnrollmentToken,
 
   [Parameter(Mandatory = $false)]
-  [string]$AgentVersion = "1.0.0",
+  [string]$AgentVersion = "1.0.1",
 
   [Parameter(Mandatory = $false)]
   [string]$ReleaseAssetUrl,
@@ -117,19 +119,38 @@ if (-not $BackupDir) { $BackupDir = Join-Path $DataDir "backup" }
 Stop-ServiceState
 
 if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
+$configFile = Join-Path $DataDir "agent.config.json"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-Copy-Item -Path (Join-Path $DataDir "agent.config.json") -Destination (Join-Path $BackupDir "agent.config.$timestamp.json") -Force
+if (Test-Path -LiteralPath $configFile) {
+  Copy-Item -Path $configFile -Destination (Join-Path $BackupDir "agent.config.$timestamp.json") -Force
+}
 
 Write-Host "Installing Agent version $AgentVersion..."
-# Reuse the install logic pieces: download release and extract.
-if (-not $ReleaseAssetUrl) { $ReleaseAssetUrl = "https://github.com/mt5-platform/mt5-bot-platform/releases/download/v$AgentVersion/mt5-agent-v$AgentVersion-win-x64.zip" }
+if (-not $ReleaseAssetUrl) { $ReleaseAssetUrl = "https://github.com/buihieufre/EAControler/releases/download/v$AgentVersion/mt5-agent-v$AgentVersion-win-x64.zip" }
 $tempZip = Join-Path ([System.IO.Path]::GetTempPath()) "mt5-agent-update-$AgentVersion.zip"
-Invoke-WebRequest -Uri $ReleaseAssetUrl -OutFile $tempZip -UseBasicParsing
+if (Test-Path -LiteralPath $ReleaseAssetUrl) {
+  Write-Host "Using local agent package: $ReleaseAssetUrl"
+  Copy-Item -LiteralPath $ReleaseAssetUrl -Destination $tempZip -Force
+} else {
+  Invoke-WebRequest -Uri $ReleaseAssetUrl -OutFile $tempZip -UseBasicParsing
+}
 New-Item -ItemType Directory -Path "C:\Program Files\MT5Platform\agent" -Force | Out-Null
 Expand-Archive -Path $tempZip -DestinationPath "C:\Program Files\MT5Platform\agent" -Force
 
-Invoke-Agent @("init", "--gateway", $GatewayUrl, "--app", $AppUrl, "--data-dir", $DataDir) | Out-Null
-Invoke-Agent @("enroll", "--token", $EnrollmentToken, "--app", $AppUrl, "--data-dir", $DataDir) | Out-Null
+$enrolled = $false
+if (Test-Path -LiteralPath $configFile) {
+  try {
+    $existing = Get-Content -Raw -LiteralPath $configFile | ConvertFrom-Json
+    $enrolled = [bool]$existing.agentId -and [bool]$existing.agentTokenProtected
+  } catch { $enrolled = $false }
+}
+if ($enrolled) {
+  Write-Host "Keeping existing enrollment and local IPC token."
+} else {
+  if (-not $EnrollmentToken) { throw "This agent has no stored credentials. Pass -EnrollmentToken from the web UI." }
+  Invoke-Agent @("init", "--gateway", $GatewayUrl, "--app", $AppUrl, "--data-dir", $DataDir) | Out-Null
+  Invoke-Agent @("enroll", "--token", $EnrollmentToken, "--app", $AppUrl, "--data-dir", $DataDir) | Out-Null
+}
 
 Start-ServiceState
 

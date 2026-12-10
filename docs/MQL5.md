@@ -22,20 +22,29 @@ The EA reads inputs once at initialization and does not re-read them afterwards:
 
 - Polls agent local API for commands (`desiredState`, `configVersion`,
   `runtimeConfig`, `commands`).
-- Applies lifecycle transitions (start/pause/stop) via agent.
+- Applies lifecycle transitions via agent:
+  - `START` / `RESUME` re-enable trading (`START` also re-arms one half-manual cycle).
+  - `PAUSE` stops new entries and cancels resting orders; open positions keep being managed.
+  - `STOP` is graceful: no new cycles, the current cycle is allowed to finish, then the EA reports `STOPPED`.
+  - `FORCE_STOP` closes every position and deletes every pending order (magic + symbol) immediately, then stops.
+  - `SET_MODE` switches `AUTO` (loop cycles) or `HALF_MANUAL` (one cycle per `START`, then auto-stop). The "cycle done" flag is persisted in an MQL5 terminal global variable so an EA restart cannot silently run an extra cycle.
 - Sends heartbeats (`BOT_HEARTBEAT`, account metrics, positions, pending orders,
   closed trades) via agent → gateway.
 - Executes config-driven risk limits; closes positions only via issued
-  `CLOSE_*` commands.
+  `CLOSE_*` commands (`CLOSE_POSITIONS`, `CLOSE_PENDING_ORDERS`, `CLOSE_ALL`,
+  `CLOSE_PROFITABLE`, `CLOSE_LOSING`). The profit-scoped variants close only
+  positions with positive/negative floating P/L (including swap), scoped to the
+  bot magic and symbol.
 
 ## 3. Verification
 
 Close commands only reach `COMPLETED` when the EA confirms zero remaining
 positions/pending orders; otherwise the result carries typed error codes
-(`POSITIONS_REMAIN`, `PENDING_ORDERS_REMAIN`, `VERIFICATION_MISSING`).
+(`POSITIONS_REMAIN`, `PENDING_ORDERS_REMAIN`, `PROFITABLE_POSITIONS_REMAIN`,
+`LOSING_POSITIONS_REMAIN`, `VERIFICATION_MISSING`).
 
 ## 4. Compilation status
 
-**Not compiled in this environment.** The EA source is complete but must be
-compiled inside a Windows environment with MetaTrader 5 terminal + MetaEditor
-before it can run. See `docs/DEPLOYMENT_CHECKLIST.md`.
+`mql5/BotThePincer_Platform.mq5` compiles clean with MetaEditor 5
+(0 errors, 0 warnings) and produces `BotThePincer_Platform.ex5`. The standalone
+bridge (`mql5/PlatformBridgeEA.mq5`) still needs a local compile before use.
