@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDown,
@@ -9,8 +9,6 @@ import {
   Pause,
   Play,
   Square,
-  ToggleLeft,
-  ToggleRight,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,7 +32,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
 import { apiPost, errorMessage } from "@/lib/client/api";
+import { cn } from "@/lib/utils";
 
 type CloseScope = "POSITIONS" | "PENDING" | "BOTH";
 
@@ -86,17 +86,34 @@ export function CommandControls({
   botName,
   state,
   tradingMode,
+  pendingTradingMode,
+  latestModeCommand,
   capabilities,
 }: {
   botId: string;
   botName: string;
   state: BotState;
   tradingMode: "AUTO" | "HALF_MANUAL";
+  /** Mode of the latest non-terminal SET_MODE command, from server data. */
+  pendingTradingMode?: "AUTO" | "HALF_MANUAL" | null;
+  /** Latest SET_MODE command of any state, used to abandon a stale optimistic thumb. */
+  latestModeCommand?: {
+    mode: "AUTO" | "HALF_MANUAL" | null;
+    state: string | null;
+    createdAt: string | null;
+  } | null;
   capabilities: Capability[];
 }) {
   const queryClient = useQueryClient();
   const [closeAction, setCloseAction] = useState<CloseAction | null>(null);
   const [forceStop, setForceStop] = useState(false);
+  // Optimistic switch position while the EA confirms SET_MODE. This only
+  // animates the thumb; the confirmed mode (badge, DB) never changes here.
+  const [requestedMode, setRequestedMode] = useState<{
+    mode: "AUTO" | "HALF_MANUAL";
+    at: number;
+  } | null>(null);
+  const sawPendingMode = useRef(false);
 
   const canStart = capabilities.includes("START");
   const canPause = capabilities.includes("PAUSE");
@@ -104,6 +121,51 @@ export function CommandControls({
   const canClose = capabilities.includes("CLOSE");
   const canConfig = capabilities.includes("CONFIG");
   const busyState = state === "CLOSING";
+  const isOffline = state === "OFFLINE";
+
+  const activePendingMode =
+    pendingTradingMode && pendingTradingMode !== tradingMode ? pendingTradingMode : null;
+  const requestedTarget = requestedMode?.mode ?? null;
+  const displayMode = requestedTarget ?? activePendingMode ?? tradingMode;
+  const modePending = displayMode !== tradingMode;
+
+  useEffect(() => {
+    if (!requestedMode) return;
+    if (tradingMode === requestedMode.mode) {
+      setRequestedMode(null);
+      return;
+    }
+    // Fast fail/expire before the pending phase was ever rendered: abandon the
+    // optimistic thumb once the server reports that exact command as terminal.
+    const latestAt = latestModeCommand?.createdAt ? Date.parse(latestModeCommand.createdAt) : NaN;
+    if (
+      latestModeCommand?.mode === requestedMode.mode &&
+      (latestModeCommand.state === "FAILED" || latestModeCommand.state === "EXPIRED") &&
+      Number.isFinite(latestAt) &&
+      latestAt >= requestedMode.at - 5_000
+    ) {
+      setRequestedMode(null);
+      return;
+    }
+    if (activePendingMode) {
+      sawPendingMode.current = true;
+      return;
+    }
+    // The pending command left the active states: either it completed (the
+    // server mode catches up in the same payload) or it failed/expired.
+    // Either way the optimistic thumb must fall back to the confirmed mode.
+    if (sawPendingMode.current) {
+      sawPendingMode.current = false;
+      setRequestedMode(null);
+    }
+  }, [
+    activePendingMode,
+    latestModeCommand?.createdAt,
+    latestModeCommand?.mode,
+    latestModeCommand?.state,
+    requestedMode,
+    tradingMode,
+  ]);
 
   async function invalidate() {
     await Promise.all([
@@ -137,14 +199,31 @@ export function CommandControls({
       });
       void invalidate();
     },
-    onError: (error) => {
+    onError: (error, variables) => {
+      if (variables.type === "SET_MODE") setRequestedMode(null);
       toast.error("Command rejected", { description: errorMessage(error) });
     },
   });
 
   function send(type: string, scope?: CloseScope, mode?: "AUTO" | "HALF_MANUAL") {
+    if (isOffline) {
+      toast.error("Bot is offline", {
+        description: "Commands unlock after the EA sends a fresh heartbeat.",
+      });
+      return;
+    }
+    if (type === "SET_MODE" && mode) setRequestedMode({ mode, at: Date.now() });
     mutation.mutate({ type, closeScope: scope, mode });
   }
+
+  function onModeCheckedChange(checked: boolean) {
+    const nextMode = checked ? "AUTO" : "HALF_MANUAL";
+    if (nextMode === tradingMode || modePending) return;
+    send("SET_MODE", undefined, nextMode);
+  }
+
+  const pendingType = mutation.isPending ? mutation.variables?.type : undefined;
+  const offlineTitle = "Bot is offline — controls unlock when the EA heartbeat is fresh";
 
   const primary = (() => {
     if (state === "RUNNING") {
@@ -175,64 +254,65 @@ export function CommandControls({
   })();
 
   const PrimaryIcon = primary.icon;
-  const ModeIcon = tradingMode === "AUTO" ? ToggleRight : ToggleLeft;
-  const nextMode = tradingMode === "AUTO" ? "HALF_MANUAL" : "AUTO";
+
+  const touchButtonClass = "min-h-11 flex-1 sm:min-h-8 sm:flex-none";
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div
+      className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
+      aria-busy={mutation.isPending || modePending}
+    >
       <Button
         size="sm"
+        className={touchButtonClass}
         onClick={() => send(primary.type)}
-        disabled={!primary.allowed || busyState || mutation.isPending}
-        title={primary.allowed ? undefined : `Requires ${primary.capability} permission on this account`}
+        disabled={!primary.allowed || isOffline || busyState || mutation.isPending}
+        title={
+          isOffline
+            ? offlineTitle
+            : primary.allowed
+              ? undefined
+              : `Requires ${primary.capability} permission on this account`
+        }
       >
-        {mutation.isPending ? <Loader2 className="animate-spin" /> : <PrimaryIcon />}
+        {pendingType === primary.type ? <Loader2 className="animate-spin" /> : <PrimaryIcon />}
         {primary.label}
       </Button>
 
       <Button
         size="sm"
         variant="outline"
+        className={touchButtonClass}
         onClick={() => send("STOP")}
-        disabled={!canStop || state === "STOPPED" || state === "OFFLINE" || busyState || mutation.isPending}
+        disabled={!canStop || state === "STOPPED" || isOffline || busyState || mutation.isPending}
         title={
-          canStop
-            ? "Graceful stop: no new cycles, the current cycle is allowed to finish"
-            : "Requires STOP permission on this account"
+          isOffline
+            ? offlineTitle
+            : canStop
+              ? "Graceful stop: no new cycles, the current cycle is allowed to finish"
+              : "Requires STOP permission on this account"
         }
       >
-        <Square />
+        {pendingType === "STOP" ? <Loader2 className="animate-spin" /> : <Square />}
         Stop
       </Button>
 
       <Button
         size="sm"
         variant="destructive"
+        className={touchButtonClass}
         onClick={() => setForceStop(true)}
-        disabled={!canStop || state === "OFFLINE" || busyState || mutation.isPending}
+        disabled={!canStop || isOffline || busyState || mutation.isPending}
         title={
-          canStop
-            ? "Force stop: closes every position and pending order immediately"
-            : "Requires STOP permission on this account"
+          isOffline
+            ? offlineTitle
+            : canStop
+              ? "Force stop: closes every position and pending order immediately"
+              : "Requires STOP permission on this account"
         }
       >
         <CircleStop />
         Force stop
-      </Button>
-
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={() => send("SET_MODE", undefined, nextMode)}
-        disabled={!canConfig || mutation.isPending}
-        title={
-          canConfig
-            ? "Auto: loop cycles. Half-manual: one cycle per Start, then stop."
-            : "Requires CONFIG permission on this account"
-        }
-      >
-        <ModeIcon />
-        Mode: {tradingMode === "AUTO" ? "Auto" : "Half-manual"}
       </Button>
 
       <DropdownMenu>
@@ -240,8 +320,9 @@ export function CommandControls({
           <Button
             size="sm"
             variant="outline"
-            disabled={!canClose || busyState || mutation.isPending}
-            title={canClose ? undefined : "Requires CLOSE permission on this account"}
+            className={touchButtonClass}
+            disabled={!canClose || isOffline || busyState || mutation.isPending}
+            title={isOffline ? offlineTitle : canClose ? undefined : "Requires CLOSE permission on this account"}
           >
             <XCircle />
             Close exposure
@@ -262,8 +343,57 @@ export function CommandControls({
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <div
+        className="order-last flex min-h-11 basis-full items-center justify-between gap-2 rounded-md border border-border bg-muted/25 px-3 py-1.5 sm:basis-auto sm:border-0 sm:bg-transparent sm:p-0"
+        title={
+          isOffline
+            ? offlineTitle
+            : canConfig
+              ? "Auto: loop cycles. Half-manual: one cycle per Start, then stop."
+              : "Requires CONFIG permission on this account"
+        }
+      >
+        <span
+          className={cn(
+            "text-xs font-medium",
+            displayMode === "HALF_MANUAL" ? "text-foreground" : "text-muted-foreground",
+          )}
+        >
+          Half-manual
+        </span>
+        <span className="flex items-center gap-2">
+          {modePending ? (
+            <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Confirming…
+            </span>
+          ) : null}
+          <Switch
+            checked={displayMode === "AUTO"}
+            onCheckedChange={onModeCheckedChange}
+            disabled={!canConfig || isOffline || busyState || mutation.isPending || modePending}
+            aria-label="Trading mode"
+          />
+        </span>
+        <span
+          className={cn(
+            "text-xs font-medium",
+            displayMode === "AUTO" ? "text-foreground" : "text-muted-foreground",
+          )}
+        >
+          Auto
+        </span>
+      </div>
+
+      {isOffline ? (
+        <p className="order-last basis-full text-xs text-amber-300">
+          Bot offline — commands are locked until the EA sends a fresh heartbeat. The status
+          shown is the last state the EA actually reported.
+        </p>
+      ) : null}
+
       <AlertDialog open={closeAction !== null} onOpenChange={(open) => !open && setCloseAction(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="w-[calc(100vw-2rem)]">
           <AlertDialogHeader>
             <AlertDialogTitle>{closeAction?.label ?? "Close exposure"}?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -291,7 +421,7 @@ export function CommandControls({
       </AlertDialog>
 
       <AlertDialog open={forceStop} onOpenChange={setForceStop}>
-        <AlertDialogContent>
+        <AlertDialogContent className="w-[calc(100vw-2rem)]">
           <AlertDialogHeader>
             <AlertDialogTitle>Force stop {botName}?</AlertDialogTitle>
             <AlertDialogDescription>

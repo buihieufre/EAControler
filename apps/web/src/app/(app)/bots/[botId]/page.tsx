@@ -53,7 +53,9 @@ export default function BotDetailPage() {
   const query = useQuery<BotDetail>({
     queryKey: ["bot", botId],
     queryFn: () => apiGet(`/bots/${botId}`),
-    refetchInterval: 20_000,
+    // Poll faster while the EA is reporting so a lost heartbeat flips the UI
+    // to OFFLINE promptly even if the realtime socket is down.
+    refetchInterval: (q) => (q.state.data?.actualState === "OFFLINE" ? 20_000 : 5_000),
   });
 
   const configQuery = useQuery<ConfigurationData>({
@@ -82,6 +84,40 @@ export default function BotDetailPage() {
 
   const bot = query.data;
   const currency = bot.account.currency;
+
+  const pendingModeCommand = bot.commands.find(
+    (command) =>
+      command.type === "SET_MODE" &&
+      ["PENDING", "DISPATCHED", "ACKNOWLEDGED", "EXECUTING"].includes(command.state),
+  );
+  const pendingPayloadMode =
+    pendingModeCommand?.payload && typeof pendingModeCommand.payload === "object"
+      ? (pendingModeCommand.payload as { mode?: unknown }).mode
+      : null;
+  const pendingTradingMode =
+    pendingPayloadMode === "AUTO" || pendingPayloadMode === "HALF_MANUAL"
+      ? pendingPayloadMode
+      : null;
+
+  const latestModeCommandRow = bot.commands.find((command) => command.type === "SET_MODE");
+  const latestModePayload =
+    latestModeCommandRow?.payload && typeof latestModeCommandRow.payload === "object"
+      ? (latestModeCommandRow.payload as { mode?: unknown }).mode
+      : null;
+  const latestModeCommand: {
+    mode: "AUTO" | "HALF_MANUAL" | null;
+    state: string | null;
+    createdAt: string | null;
+  } | null = latestModeCommandRow
+    ? {
+        mode:
+          latestModePayload === "AUTO" || latestModePayload === "HALF_MANUAL"
+            ? latestModePayload
+            : null,
+        state: latestModeCommandRow.state,
+        createdAt: latestModeCommandRow.createdAt,
+      }
+    : null;
 
   return (
     <div className="space-y-6">
@@ -136,6 +172,8 @@ export default function BotDetailPage() {
               botName={bot.name}
               state={bot.actualState}
               tradingMode={bot.tradingMode}
+              pendingTradingMode={pendingTradingMode}
+              latestModeCommand={latestModeCommand}
               capabilities={bot.capabilities}
             />
           </>
@@ -148,9 +186,10 @@ export default function BotDetailPage() {
           <div>
             <p className="font-medium">The EA is not reporting</p>
             <p className="text-amber-200/80">
-              Commands can still be queued, but they expire if no agent delivers and executes them.
-              Check that the terminal is running, the EA is attached with the correct bot key and
-              magic, and the agent is connected.
+              Commands are locked until the EA reports again, so nothing on this page pretends a
+              new state was applied. Check that the terminal is running, the EA is attached with
+              the correct bot key and magic, and the agent is connected. Last heartbeat:{" "}
+              {relativeTime(bot.instance?.lastHeartbeatAt ?? null)}.
             </p>
           </div>
         </div>

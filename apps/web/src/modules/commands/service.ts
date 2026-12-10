@@ -8,6 +8,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { iso } from "@/lib/serialize";
 import { randomUUID } from "node:crypto";
 import type { CreateCommandInput } from "@mt5/validation";
+import { isBotHeartbeatStale } from "@mt5/shared-types";
 import {
   capabilityForCommand,
   commandMessageSchema,
@@ -142,7 +143,7 @@ export async function createBotCommand(
   const instance = await prisma.botInstance.findFirst({
     where: { botId, terminalId: bot.terminalId },
     orderBy: [{ lastHeartbeatAt: "desc" }, { connectedAt: "desc" }],
-    select: { id: true },
+    select: { id: true, lastHeartbeatAt: true },
   });
 
   let scope: "POSITIONS" | "PENDING" | "BOTH" | null = null;
@@ -173,6 +174,16 @@ export async function createBotCommand(
       throw new ConflictError("Idempotency key already used for a different command");
     }
     return { command: toCommandDto(existing), duplicate: true };
+  }
+
+  // Truth gate: never queue a control command for an EA that is not reporting.
+  // The UI disables its controls too, but the server is the authority — a stale
+  // heartbeat (or no instance at all) must not create a command that could later
+  // be executed against a terminal whose state has moved on.
+  if (isBotHeartbeatStale(instance?.lastHeartbeatAt ?? null)) {
+    throw new ConflictError(
+      "Bot is offline. Wait for a fresh EA heartbeat before sending commands.",
+    );
   }
 
   let command: Command;

@@ -10,6 +10,19 @@ describe("command creation", () => {
     fixture = await createFixture();
     await grant(fixture, fixture.operatorId, ["START", "STOP", "CLOSE", "CONFIG"]);
     await grant(fixture, fixture.viewerId, ["MONITOR"]);
+    // Commands are only accepted while the EA heartbeat is fresh.
+    await prisma.botInstance.create({
+      data: {
+        botId: fixture.botId,
+        accountId: fixture.accountId,
+        terminalId: fixture.terminalId,
+        eaInstanceId: `integration-${fixture.botId}`,
+        status: "STOPPED",
+        symbol: "EURUSD",
+        magicNumber: 20001,
+        lastHeartbeatAt: new Date(),
+      },
+    });
   });
 
   afterAll(async () => {
@@ -121,6 +134,24 @@ describe("command creation", () => {
     });
     expect(result.command.type).toBe("SET_MODE");
     expect(result.command.payload).toEqual({ mode: "HALF_MANUAL" });
+  });
+
+  it("rejects commands while the EA heartbeat is stale and creates nothing", async () => {
+    await prisma.botInstance.updateMany({
+      where: { botId: fixture.botId },
+      data: { status: "OFFLINE", lastHeartbeatAt: new Date(Date.now() - 60_000) },
+    });
+    const before = await prisma.command.count({ where: { teamId: fixture.teamId } });
+
+    const ctx = await ctxFor(fixture, fixture.operatorId, "USER");
+    await expect(
+      createBotCommand(ctx, fixture.botId, {
+        type: "START",
+        idempotencyKey: "integration-offline-start",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "CONFLICT" });
+
+    expect(await prisma.command.count({ where: { teamId: fixture.teamId } })).toBe(before);
   });
 
   it("denies commands when the capability is missing", async () => {
