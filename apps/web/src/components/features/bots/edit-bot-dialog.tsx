@@ -25,10 +25,12 @@ export function EditBotDialog({
   botId,
   name,
   strategy,
+  symbol,
 }: {
   botId: string;
   name: string;
   strategy: string;
+  symbol: string;
 }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -40,7 +42,7 @@ export function EditBotDialog({
     formState: { errors, isSubmitting },
   } = useForm<UpdateBotInput>({
     resolver: zodResolver(updateBotSchema),
-    defaultValues: { name, strategy },
+    defaultValues: { name, strategy, symbol },
   });
 
   async function onSubmit(values: UpdateBotInput) {
@@ -62,7 +64,7 @@ export function EditBotDialog({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) reset({ name, strategy });
+        if (next) reset({ name, strategy, symbol });
       }}
     >
       <DialogTrigger asChild>
@@ -74,7 +76,7 @@ export function EditBotDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Sửa bot</DialogTitle>
-          <DialogDescription>Đổi tên bot hoặc nhãn chiến lược. Các trường định danh không sửa được.</DialogDescription>
+          <DialogDescription>Đổi tên bot, nhãn chiến lược hoặc ký hiệu của bot.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-2">
@@ -86,6 +88,15 @@ export function EditBotDialog({
             <Label htmlFor="bot-strategy">Chiến lược</Label>
             <Input id="bot-strategy" {...register("strategy")} />
             {errors.strategy ? <p className="text-xs text-red-400">{errors.strategy.message}</p> : null}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="bot-symbol">Ký hiệu</Label>
+            <Input id="bot-symbol" placeholder="XAUUSD.c" {...register("symbol")} />
+            {errors.symbol ? <p className="text-xs text-red-400">{errors.symbol.message}</p> : null}
+            <p className="text-xs text-muted-foreground">
+              Phải khớp ký hiệu của biểu đồ MT5 mà EA của bot này đang gắn. Đổi ký hiệu ở đây thì
+              gắn lại EA đúng biểu đồ đó, nếu không EA đăng ký sẽ bị từ chối.
+            </p>
           </div>
           {errors.root?.message ? (
             <div className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-300">

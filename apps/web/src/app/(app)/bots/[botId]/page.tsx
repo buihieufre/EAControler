@@ -168,7 +168,12 @@ export default function BotDetailPage() {
               Làm mới
             </Button>
             {me.data?.role === "ADMIN" ? (
-              <EditBotDialog botId={bot.id} name={bot.name} strategy={bot.strategy} />
+              <EditBotDialog
+                botId={bot.id}
+                name={bot.name}
+                strategy={bot.strategy}
+                symbol={bot.symbol}
+              />
             ) : null}
             <CommandControls
               botId={bot.id}

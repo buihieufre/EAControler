@@ -5,6 +5,7 @@ import {
   createCommandSchema,
   createUserSchema,
   teamSettingsSchema,
+  updateBotSchema,
   updateBotTemplateSchema,
   updatePermissionsSchema,
   tradeQuerySchema,
@@ -54,6 +55,12 @@ describe("createBotSchema", () => {
     expect(() =>
       createBotSchema.parse({ ...valid, terminalPath: "C:\\MT5\\terminal64.exe" }),
     ).toThrow();
+  });
+
+  it("allows editing the symbol with the same rules as creation", () => {
+    expect(updateBotSchema.parse({ symbol: "XAUUSD.c" })).toMatchObject({ symbol: "XAUUSD.c" });
+    expect(() => updateBotSchema.parse({ symbol: "XAU USD" })).toThrow();
+    expect(updateBotSchema.parse({ name: "Bot mới" })).toMatchObject({ name: "Bot mới" });
   });
 
   it("accepts an optional template and trading mode alongside a terminal", () => {

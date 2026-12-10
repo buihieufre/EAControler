@@ -516,7 +516,7 @@ export async function updateBot(ctx: AuthContext, botId: string, input: UpdateBo
 
   const updated = await prisma.bot.update({
     where: { id: botId },
-    data: { name: input.name, strategy: input.strategy },
+    data: { name: input.name, strategy: input.strategy, symbol: input.symbol },
   });
   await auditFromContext(ctx, "bot.update", "bot", botId, {
     fields: Object.keys(input),

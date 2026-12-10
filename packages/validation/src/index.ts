@@ -137,6 +137,7 @@ export type CreateBotInput = z.infer<typeof createBotSchema>;
 export const updateBotSchema = z.object({
   name: z.string().min(2).max(80).optional(),
   strategy: z.string().min(2).max(120).optional(),
+  symbol: symbol.optional(),
 });
 export type UpdateBotInput = z.infer<typeof updateBotSchema>;
 
