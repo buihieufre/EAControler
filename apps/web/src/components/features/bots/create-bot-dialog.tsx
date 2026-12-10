@@ -37,11 +37,15 @@ interface CreatedBot {
   terminalId: string;
 }
 
+/** Sentinel select value: pre-create a brand-new terminal by key instead of picking one. */
+const NEW_TERMINAL = "__new__";
+
 export function CreateBotDialog() {
   const [open, setOpen] = useState(false);
-  const [terminalMode, setTerminalMode] = useState<"existing" | "manual">("existing");
-  const [terminalId, setTerminalId] = useState("");
+  /** Selected VPS (filters the terminal select). */
   const [vpsId, setVpsId] = useState("");
+  /** Selected terminal id, NEW_TERMINAL for manual pre-create, or "" if none. */
+  const [terminalChoice, setTerminalChoice] = useState("");
   const [created, setCreated] = useState<CreatedBot | null>(null);
   const queryClient = useQueryClient();
 
@@ -80,35 +84,45 @@ export function CreateBotDialog() {
     },
   });
 
-  function handleTerminalModeChange(next: string) {
-    const mode = next === "manual" ? "manual" : "existing";
-    setTerminalMode(mode);
-    if (mode === "existing") {
+  const terminalsForVps = (terminalsQuery.data?.items ?? []).filter(
+    (terminal) => terminal.vps.id === vpsId,
+  );
+
+  function handleVpsChange(value: string) {
+    setVpsId(value);
+    setTerminalChoice("");
+    setValue("terminalId", undefined);
+    setValue("vpsId", value);
+    setValue("terminalKey", undefined);
+    setValue("terminalPath", undefined);
+  }
+
+  function handleTerminalChoiceChange(value: string) {
+    setTerminalChoice(value);
+    if (value === NEW_TERMINAL) {
+      setValue("terminalId", undefined);
+      setValue("vpsId", vpsId);
+    } else {
+      setValue("terminalId", value);
       setValue("vpsId", undefined);
       setValue("terminalKey", undefined);
       setValue("terminalPath", undefined);
-      if (terminalId) setValue("terminalId", terminalId);
-    } else {
-      setTerminalId("");
-      setValue("terminalId", undefined);
-      if (vpsId) setValue("vpsId", vpsId);
     }
   }
 
   async function onSubmit(values: CreateBotInput) {
     try {
+      const isNewTerminal = terminalChoice === NEW_TERMINAL;
       const payload: CreateBotInput = {
         ...values,
         accountBroker: values.accountBroker || undefined,
         accountCurrency: values.accountCurrency || undefined,
-        terminalId: terminalMode === "existing" ? terminalId : undefined,
-        vpsId: terminalMode === "manual" ? vpsId : undefined,
-        terminalKey:
-          terminalMode === "manual" ? values.terminalKey?.trim() : undefined,
-        terminalPath:
-          terminalMode === "manual"
-            ? values.terminalPath?.trim() || undefined
-            : undefined,
+        terminalId: isNewTerminal ? undefined : terminalChoice || undefined,
+        vpsId: isNewTerminal ? vpsId : undefined,
+        terminalKey: isNewTerminal ? values.terminalKey?.trim() : undefined,
+        terminalPath: isNewTerminal
+          ? values.terminalPath?.trim() || undefined
+          : undefined,
       };
       const result = await apiPost<CreatedBot>("/bots", payload);
       await queryClient.invalidateQueries({ queryKey: ["bots"] });
@@ -128,9 +142,8 @@ export function CreateBotDialog() {
     setOpen(next);
     if (!next) {
       setCreated(null);
-      setTerminalMode("existing");
-      setTerminalId("");
       setVpsId("");
+      setTerminalChoice("");
       reset();
     }
   }
@@ -213,102 +226,90 @@ export function CreateBotDialog() {
             </div>
 
             <div className="space-y-3">
-              <div className="space-y-2">
-                <Label>Terminal assignment</Label>
-                <Select value={terminalMode} onValueChange={handleTerminalModeChange}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="existing">Use a discovered terminal</SelectItem>
-                    <SelectItem value="manual">Pre-create terminal on a VPS</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {terminalMode === "existing" ? (
-                <div className="space-y-2">
-                  <Label>Terminal</Label>
-                  <Select
-                    value={terminalId}
-                    onValueChange={(value) => {
-                      setTerminalId(value);
-                      setValue("terminalId", value);
-                    }}
-                  >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="VPS" error={errors.vpsId?.message}>
+                  <Select value={vpsId} onValueChange={handleVpsChange}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select a discovered terminal" />
+                      <SelectValue placeholder="Select a VPS" />
                     </SelectTrigger>
                     <SelectContent>
-                      {terminalsQuery.data?.items.length ? (
-                        terminalsQuery.data.items.map((terminal) => (
-                          <SelectItem key={terminal.id} value={terminal.id}>
-                            {terminal.vps.name} · {terminal.terminalKey}
+                      {vpsQuery.data?.items.length ? (
+                        vpsQuery.data.items.map((vps) => (
+                          <SelectItem key={vps.id} value={vps.id}>
+                            {vps.name}
+                            {vps.hostname ? ` · ${vps.hostname}` : ""}
                           </SelectItem>
                         ))
                       ) : (
                         <SelectItem value="__none__" disabled>
-                          No terminals discovered yet
+                          No VPS records yet — create one on the VPS page first
                         </SelectItem>
                       )}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Discovered terminals come from an enrolled agent. If the list is empty, switch
-                    to “Pre-create terminal on a VPS” to prepare the bot now.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
-                  <Field label="VPS" error={errors.vpsId?.message}>
-                    <Select
-                      value={vpsId}
-                      onValueChange={(value) => {
-                        setVpsId(value);
-                        setValue("vpsId", value);
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a VPS" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {vpsQuery.data?.items.length ? (
-                          vpsQuery.data.items.map((vps) => (
-                            <SelectItem key={vps.id} value={vps.id}>
-                              {vps.name}
-                              {vps.hostname ? ` · ${vps.hostname}` : ""}
-                            </SelectItem>
-                          ))
-                        ) : (
-                          <SelectItem value="__none__" disabled>
-                            No VPS records yet — create one on the VPS page first
-                          </SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Terminal key" error={errors.terminalKey?.message}>
-                      <Input placeholder="mt5-main" {...register("terminalKey")} />
-                    </Field>
-                    <Field
-                      label="Terminal path (optional)"
-                      error={errors.terminalPath?.message}
-                    >
-                      <Input
-                        placeholder="C:\Program Files\MetaTrader 5\terminal64.exe"
-                        {...register("terminalPath")}
+                </Field>
+
+                <div className="space-y-2">
+                  <Label>Terminal</Label>
+                  <Select
+                    value={terminalChoice}
+                    onValueChange={handleTerminalChoiceChange}
+                    disabled={!vpsId}
+                  >
+                    <SelectTrigger>
+                      <SelectValue
+                        placeholder={vpsId ? "Select a terminal" : "Select a VPS first"}
                       />
-                    </Field>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Creates an OFFLINE terminal placeholder with this key on the selected VPS, so
-                    the bot and its botKey can be prepared before discovery. Use the same terminal
-                    key in the EA inputs (and in the agent’s configured terminal mapping if you
-                    set one); when discovery reports this key it will reuse this terminal row.
+                    </SelectTrigger>
+                    <SelectContent>
+                      {terminalsForVps.map((terminal) => (
+                        <SelectItem key={terminal.id} value={terminal.id}>
+                          {terminal.terminalKey} · {terminal.status}
+                          {terminal.botCount > 0 ? ` · ${terminal.botCount} bot(s)` : ""}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={NEW_TERMINAL}>
+                        New terminal (pre-create with a key)…
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {vpsId && terminalsForVps.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No terminals are registered on this VPS yet. Choose “New terminal” to
+                  pre-create one now, or enroll the agent from the VPS page so it can
+                  discover the terminals installed there.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Pick an existing terminal discovered by the agent on this VPS. Only choose
+                  “New terminal” when the terminal is not registered yet.
+                </p>
+              )}
+
+              {terminalChoice === NEW_TERMINAL ? (
+                <div className="grid gap-4 rounded-md border border-border bg-muted/20 p-3 sm:grid-cols-2">
+                  <Field label="Terminal key" error={errors.terminalKey?.message}>
+                    <Input placeholder="mt5-main" {...register("terminalKey")} />
+                  </Field>
+                  <Field
+                    label="Terminal path (optional)"
+                    error={errors.terminalPath?.message}
+                  >
+                    <Input
+                      placeholder="C:\Program Files\MetaTrader 5\terminal64.exe"
+                      {...register("terminalPath")}
+                    />
+                  </Field>
+                  <p className="text-xs text-muted-foreground sm:col-span-2">
+                    Creates an OFFLINE terminal placeholder with this key on the selected VPS,
+                    so the bot and its botKey can be prepared before discovery. When the agent
+                    later reports this key, it reuses this terminal row.
                   </p>
                 </div>
-              )}
+              ) : null}
 
               {terminalAssignmentError ? (
                 <p className="text-xs text-red-400">{terminalAssignmentError}</p>
